@@ -8,10 +8,10 @@ const parseId = require("../utils/parseId");
 const validate = require("../middleware/validate");
 const { authenticate: staff } = require("../middleware/auth"); // any logged-in staff member
 const { hashPassword } = require("../services/passwords");
+const { findClash } = require("../services/availability");
 
 const router = express.Router();
 
-const ACTIVE = ["PENDING", "CONFIRMED", "CHECKED_IN"]; // these statuses occupy the cabana
 const show = { include: { guest: true, package: true }, omit: { portalPasswordHash: true } }; // never send the password hash
 
 const date = z.string().date(); // "2026-11-10"
@@ -26,13 +26,6 @@ const bookingFields = {
 };
 const createSchema = z.object({ guestId: z.number().int().positive(), ...bookingFields });
 const editSchema = z.object(bookingFields);
-
-// THE overlap rule: a stay covers the nights from check-in up to (not including) check-out.
-// Two stays clash when each starts before the other ends, so a guest may arrive the day another leaves.
-const findClash = (from, to, excludeId) =>
-  prisma.reservation.findFirst({
-    where: { status: { in: ACTIVE }, checkInDate: { lt: to }, checkOutDate: { gt: from }, id: { not: excludeId } },
-  });
 
 // The checks for a new or edited booking
 async function check(b, excludeId) {
