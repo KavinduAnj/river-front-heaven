@@ -1,9 +1,16 @@
-// Temporary: the real home page is built in the next stages
+"use client";
+import { useApi } from "@/lib/useApi";
+import { CabanaHero } from "@/components/public/CabanaHero";
+
 export default function Home() {
+    const cabana = useApi("/public/cabana");
+
     return (
-        <div className="mx-auto max-w-6xl px-6 py-16">
-            <h1 className="text-4xl font-extrabold">The River Cabana</h1>
-            <p className="mt-2 text-muted">Home page coming next.</p>
-        </div>
+        <>
+            {cabana.error && (
+                <p className="mx-auto mt-6 max-w-6xl px-6 text-red-700">We could not load the details. Please call the hotel.</p>
+            )}
+            <CabanaHero cabana={cabana.data} />
+        </>
     );
 }
