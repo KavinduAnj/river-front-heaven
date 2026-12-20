@@ -1,39 +1,68 @@
 "use client";
-import { useState } from "react";
-import { Search, Calendar, ChevronDown, MoreHorizontal, Wrench, Info, CheckCircle, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Search,
+  Calendar,
+  ChevronDown,
+  MoreHorizontal,
+  Wrench,
+  Info,
+  CheckCircle,
+  XCircle,
+  Pencil,
+  UserX,
+} from "lucide-react";
 import { Badge } from "@/components/staff/ui/Badge";
-import { formatDate } from "./data";
+import { formatDate, getTodayDateStr } from "./data";
 
 export function ListView({
+  currentDate,
   reservations,
   maintenance,
   onSwitchToCalendar,
   onUpdateStatus,
+  onEditReservation,
+  onCancelReservation,
   onSelectReservation,
 }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [dateFilter, setDateFilter] = useState("OCT_2026");
+  const [dateFilter, setDateFilter] = useState("ALL");
   const [sourceFilter, setSourceFilter] = useState("ALL");
   const [activeMenuId, setActiveMenuId] = useState(null);
 
-  // Filter reservations
+  const todayStr = getTodayDateStr();
+  const activeMonthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
+  const activeMonthLabel = currentDate.toLocaleString("default", { month: "short", year: "numeric" });
+
+  useEffect(() => {
+    if (activeMenuId == null) return;
+    const close = () => setActiveMenuId(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [activeMenuId]);
+
+  const query = searchTerm.trim().toLowerCase();
+
   const filteredReservations = reservations.filter((r) => {
-    // Search query
     const matchSearch =
-      r.reference.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.guestName.toLowerCase().includes(searchTerm.toLowerCase());
+      !query ||
+      r.reference.toLowerCase().includes(query) ||
+      r.guestName.toLowerCase().includes(query) ||
+      (r.guestPhone || "").toLowerCase().includes(query) ||
+      (r.guestIdNumber || "").toLowerCase().includes(query);
 
-    // Status filter
     const matchStatus = statusFilter === "ALL" || r.status === statusFilter;
-
-    // Booking source filter
     const matchSource = sourceFilter === "ALL" || r.source === sourceFilter;
 
-    // Date range filter
     let matchDate = true;
-    if (dateFilter === "OCT_2026") {
-      matchDate = r.checkInDate.startsWith("2026-10") || r.checkOutDate.startsWith("2026-10");
+    if (dateFilter === "CURRENT_MONTH") {
+      matchDate =
+        r.checkInDate.startsWith(activeMonthKey) || r.checkOutDate.startsWith(activeMonthKey);
+    } else if (dateFilter === "UPCOMING") {
+      matchDate =
+        (r.checkInDate >= todayStr || r.status === "CHECKED_IN") &&
+        !["CANCELLED", "CHECKED_OUT", "NO_SHOW"].includes(r.status);
     }
 
     return matchSearch && matchStatus && matchSource && matchDate;
@@ -43,12 +72,11 @@ export function ListView({
     <div className="space-y-4">
       {/* Filter Row */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-sm">
-        {/* Search Input */}
         <div className="relative min-w-[240px] flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input
             type="text"
-            placeholder="Search reference or guest"
+            placeholder="Search reference, guest, phone, or NIC"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="h-11 w-full rounded-xl border border-line bg-surface/50 pl-10 pr-4 text-sm text-ink outline-none transition focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/20"
@@ -68,6 +96,7 @@ export function ListView({
             <option value="CHECKED_IN">Checked-in</option>
             <option value="CHECKED_OUT">Checked-out</option>
             <option value="CANCELLED">Cancelled</option>
+            <option value="NO_SHOW">No-show</option>
           </select>
           <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted" />
         </div>
@@ -79,8 +108,8 @@ export function ListView({
             onChange={(e) => setDateFilter(e.target.value)}
             className="h-11 appearance-none rounded-xl border border-line bg-white pl-9 pr-10 text-sm font-medium text-ink outline-none transition hover:bg-surface focus:border-brand"
           >
-            <option value="OCT_2026">1–31 Oct 2026</option>
             <option value="ALL">All dates</option>
+            <option value="CURRENT_MONTH">{activeMonthLabel}</option>
             <option value="UPCOMING">All upcoming</option>
           </select>
           <Calendar size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -126,142 +155,134 @@ export function ListView({
                   </td>
                 </tr>
               ) : (
-                filteredReservations.map((r) => (
-                  <tr
-                    key={r.id}
-                    onClick={() => onSelectReservation(r)}
-                    className="cursor-pointer transition hover:bg-surface/50"
-                  >
-                    {/* Reference */}
-                    <td className="px-6 py-4 font-mono font-bold text-ink">
-                      {r.reference}
-                    </td>
+                filteredReservations.map((r) => {
+                  const canEditOrCancel = ["PENDING", "CONFIRMED"].includes(r.status);
+                  return (
+                    <tr
+                      key={r.id}
+                      onClick={() => onSelectReservation(r)}
+                      className="cursor-pointer transition hover:bg-surface/50"
+                    >
+                      <td className="px-6 py-4 font-mono font-bold text-ink">{r.reference}</td>
 
-                    {/* Guest with source subtitle */}
-                    <td className="px-6 py-4">
-                      <div className="font-semibold text-ink">{r.guestName}</div>
-                      <div className="text-xs text-muted">
-                        {r.source === "WALK_IN" ? "Walk-in" : "Phone"}
-                      </div>
-                    </td>
+                      <td className="px-6 py-4">
+                        <div className="font-semibold text-ink">{r.guestName}</div>
+                        <div className="text-xs text-muted">
+                          {r.source === "WALK_IN" ? "Walk-in" : "Phone"}
+                        </div>
+                      </td>
 
-                    {/* Package */}
-                    <td className="px-6 py-4 text-ink">{r.packageName}</td>
+                      <td className="px-6 py-4 text-ink">{r.packageName}</td>
+                      <td className="px-6 py-4 text-ink">{formatDate(r.checkInDate)}</td>
+                      <td className="px-6 py-4 text-ink">{formatDate(r.checkOutDate)}</td>
+                      <td className="px-6 py-4 text-ink">{r.nights}</td>
+                      <td className="px-6 py-4">
+                        <Badge status={r.status} />
+                      </td>
 
-                    {/* Check-in */}
-                    <td className="px-6 py-4 text-ink">{formatDate(r.checkInDate)}</td>
+                      <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="relative inline-block text-left">
+                          <button
+                            type="button"
+                            onClick={() => setActiveMenuId(activeMenuId === r.id ? null : r.id)}
+                            aria-label="Actions"
+                            className="grid size-8 place-items-center rounded-lg border border-transparent text-muted hover:border-line hover:bg-surface hover:text-ink"
+                          >
+                            <MoreHorizontal size={18} />
+                          </button>
 
-                    {/* Check-out */}
-                    <td className="px-6 py-4 text-ink">{formatDate(r.checkOutDate)}</td>
-
-                    {/* Nights */}
-                    <td className="px-6 py-4 text-ink">{r.nights}</td>
-
-                    {/* Status Badge */}
-                    <td className="px-6 py-4">
-                      <Badge status={r.status} />
-                    </td>
-
-                    {/* Actions Menu */}
-                    <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="relative inline-block text-left">
-                        <button
-                          type="button"
-                          onClick={() => setActiveMenuId(activeMenuId === r.id ? null : r.id)}
-                          aria-label="Actions"
-                          className="grid size-8 place-items-center rounded-lg border border-transparent text-muted hover:border-line hover:bg-surface hover:text-ink"
-                        >
-                          <MoreHorizontal size={18} />
-                        </button>
-
-                        {/* Dropdown popup */}
-                        {activeMenuId === r.id && (
-                          <div className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-line bg-white py-1 shadow-lg ring-1 ring-black/5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectReservation(r);
-                                setActiveMenuId(null);
-                              }}
-                              className="flex w-full items-center px-4 py-2 text-xs font-semibold text-ink hover:bg-surface"
-                            >
-                              View details
-                            </button>
-                            {r.status !== "CHECKED_IN" && r.status !== "CANCELLED" && (
+                          {activeMenuId === r.id && (
+                            <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-line bg-white py-1 shadow-lg ring-1 ring-black/5">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onUpdateStatus(r.id, "CHECKED_IN");
+                                  onSelectReservation(r);
                                   setActiveMenuId(null);
                                 }}
-                                className="flex w-full items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 hover:bg-surface"
+                                className="flex w-full items-center px-4 py-2 text-xs font-semibold text-ink hover:bg-surface"
                               >
-                                <CheckCircle size={14} /> Check in guest
+                                View details
                               </button>
-                            )}
-                            {r.status === "PENDING" && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onUpdateStatus(r.id, "CONFIRMED");
-                                  setActiveMenuId(null);
-                                }}
-                                className="flex w-full items-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-surface"
-                              >
-                                <CheckCircle size={14} /> Confirm booking
-                              </button>
-                            )}
-                            {r.status !== "CANCELLED" && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onUpdateStatus(r.id, "CANCELLED");
-                                  setActiveMenuId(null);
-                                }}
-                                className="flex w-full items-center gap-1.5 border-t border-line px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
-                              >
-                                <XCircle size={14} /> Cancel reservation
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                              {canEditOrCancel && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onEditReservation(r);
+                                    setActiveMenuId(null);
+                                  }}
+                                  className="flex w-full items-center gap-1.5 px-4 py-2 text-xs font-semibold text-ink hover:bg-surface"
+                                >
+                                  <Pencil size={14} /> Edit reservation
+                                </button>
+                              )}
+                              {r.status === "PENDING" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateStatus(r.id, "CONFIRMED").catch(() => {});
+                                    setActiveMenuId(null);
+                                  }}
+                                  className="flex w-full items-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-surface"
+                                >
+                                  <CheckCircle size={14} /> Confirm booking
+                                </button>
+                              )}
+                              {canEditOrCancel && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateStatus(r.id, "CHECKED_IN");
+                                    setActiveMenuId(null);
+                                  }}
+                                  className="flex w-full items-center gap-1.5 px-4 py-2 text-xs font-semibold text-sky-700 hover:bg-surface"
+                                >
+                                  <CheckCircle size={14} /> Check in guest
+                                </button>
+                              )}
+                              {r.status === "CONFIRMED" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateStatus(r.id, "NO_SHOW").catch(() => {});
+                                    setActiveMenuId(null);
+                                  }}
+                                  className="flex w-full items-center gap-1.5 px-4 py-2 text-xs font-semibold text-amber-700 hover:bg-surface"
+                                >
+                                  <UserX size={14} /> Mark no-show
+                                </button>
+                              )}
+                              {canEditOrCancel && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onCancelReservation(r);
+                                    setActiveMenuId(null);
+                                  }}
+                                  className="flex w-full items-center gap-1.5 border-t border-line px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                                >
+                                  <XCircle size={14} /> Cancel reservation
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Pagination bar */}
         <div className="flex items-center justify-between border-t border-line px-6 py-4 text-xs font-semibold text-muted">
           <span>
             Showing {filteredReservations.length} of {reservations.length} reservations
           </span>
-          <div className="flex items-center gap-1">
-            <button
-              disabled
-              aria-label="Previous page"
-              className="grid size-8 place-items-center rounded-lg border border-line opacity-50"
-            >
-              &lt;
-            </button>
-            <span className="grid size-8 place-items-center rounded-lg bg-brand text-xs font-bold text-white">
-              1
-            </span>
-            <button
-              disabled
-              aria-label="Next page"
-              className="grid size-8 place-items-center rounded-lg border border-line opacity-50"
-            >
-              &gt;
-            </button>
-          </div>
         </div>
       </div>
 
-      {/* Maintenance Card (matches mockup exactly) */}
+      {/* Maintenance Blocks */}
       {maintenance.map((m) => (
         <div
           key={m.id}
@@ -276,7 +297,8 @@ export function ListView({
                 {m.reference} · {m.title}
               </div>
               <div className="text-xs text-muted">
-                {formatDate(m.startDate).slice(0, 6)}–{formatDate(m.endDate)} · {m.nights} nights blocked · No active stays overlap
+                {formatDate(m.startDate)} – {formatDate(m.endDate)} · {m.nights}{" "}
+                {m.nights === 1 ? "night" : "nights"} blocked
               </div>
             </div>
           </div>
@@ -290,10 +312,11 @@ export function ListView({
         </div>
       ))}
 
-      {/* Bottom Info Callout */}
       <div className="flex items-center gap-2 rounded-2xl border border-line bg-white px-6 py-3.5 text-xs text-muted shadow-xs">
         <Info size={15} className="shrink-0 text-brand" />
-        <span>One private cabana. Stays and maintenance block availability; cancelled reservations do not.</span>
+        <span>
+          One private cabana. Active stays and maintenance block availability; cancelled, checked-out, and no-show bookings do not.
+        </span>
       </div>
     </div>
   );
