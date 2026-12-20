@@ -155,40 +155,135 @@ export const INITIAL_MAINTENANCE = [
   },
 ];
 
-// Format date helper: "2026-10-02" -> "02 Oct 2026"
+// Active reservation statuses that block cabana availability (matches backend)
+export const ACTIVE_RESERVATION_STATUSES = ["PENDING", "CONFIRMED", "CHECKED_IN"];
+
+// Format a Date object or ISO string to local YYYY-MM-DD
+export function toDateKey(value) {
+  if (!value) return "";
+  if (typeof value === "string") {
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const yr = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  return `${yr}-${mo}-${da}`;
+}
+
+// Get today's date as YYYY-MM-DD in local time
+export function getTodayDateStr() {
+  return toDateKey(new Date());
+}
+
+// Timezone-safe day arithmetic on a YYYY-MM-DD string
+export function addDays(dateStr, days) {
+  const key = toDateKey(dateStr);
+  if (!key) return "";
+  const [y, m, d] = key.split("-").map(Number);
+  const next = new Date(y, m - 1, d + days);
+  return toDateKey(next);
+}
+
+// Format date helper: "2026-10-02" or ISO timestamp -> "02 Oct 2026"
 export function formatDate(dateString) {
-  if (!dateString) return "";
-  const [year, month, day] = dateString.split("-").map(Number);
+  const key = toDateKey(dateString);
+  if (!key) return "";
+  const [year, month, day] = key.split("-").map(Number);
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const d = String(day).padStart(2, "0");
   const m = months[month - 1];
   return `${d} ${m} ${year}`;
 }
 
-// Calculate days between two YYYY-MM-DD dates
+// Calculate nights between two YYYY-MM-DD (or ISO) dates using UTC midnight to avoid DST issues
 export function calculateNights(checkIn, checkOut) {
-  if (!checkIn || !checkOut) return 0;
-  const d1 = new Date(checkIn);
-  const d2 = new Date(checkOut);
-  const diffTime = d2.getTime() - d1.getTime();
-  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+  const inKey = toDateKey(checkIn);
+  const outKey = toDateKey(checkOut);
+  if (!inKey || !outKey) return 0;
+  const [y1, m1, d1] = inKey.split("-").map(Number);
+  const [y2, m2, d2] = outKey.split("-").map(Number);
+  const diffDays = Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / (1000 * 60 * 60 * 24));
   return Math.max(0, diffDays);
+}
+
+// Normalize a StayPackage from the backend API into UI shape
+export function normalizePackage(p) {
+  const maxAdults = Number(p.maxAdults ?? 0);
+  const maxChildren = Number(p.maxChildren ?? 0);
+  return {
+    ...p,
+    id: Number(p.id),
+    pricePerNight: Number(p.pricePerNight ?? 0),
+    maxAdults,
+    maxChildren,
+    maxTotal: p.maxTotal != null ? Number(p.maxTotal) : maxAdults + maxChildren,
+  };
+}
+
+// Normalize a BlockedPeriod from the backend API into maintenance block UI shape
+export function normalizeMaintenance(m) {
+  const startDate = toDateKey(m.startDate);
+  const endDate = toDateKey(m.endDate);
+  return {
+    id: m.id,
+    reference: m.reference || `MNT-${String(m.id).padStart(3, "0")}`,
+    title: m.title || m.reason || "Cabana maintenance",
+    startDate,
+    endDate,
+    nights: m.nights != null ? Number(m.nights) : calculateNights(startDate, endDate),
+    note: m.note || m.reason || "",
+  };
+}
+
+// Normalize a Reservation from the backend API into the flat UI shape
+export function normalizeReservation(r) {
+  const checkInDate = toDateKey(r.checkInDate);
+  const checkOutDate = toDateKey(r.checkOutDate);
+  const advanceFromPayments = Array.isArray(r.payments)
+    ? r.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0)
+    : undefined;
+  return {
+    id: r.id,
+    reference: r.reference || "",
+    guestId: r.guestId ?? r.guest?.id ?? null,
+    guestName: r.guestName || r.guest?.fullName || "Unknown guest",
+    guestPhone: r.guestPhone ?? r.guest?.phone ?? "",
+    guestEmail: r.guestEmail ?? r.guest?.email ?? "",
+    guestIdNumber: r.guestIdNumber ?? r.guest?.idNumber ?? "",
+    source: r.source || "PHONE",
+    packageId: Number(r.packageId ?? r.package?.id ?? 0),
+    packageName: r.packageName || r.package?.name || "Package",
+    checkInDate,
+    checkOutDate,
+    nights: r.nights != null ? Number(r.nights) : calculateNights(checkInDate, checkOutDate),
+    adults: Number(r.adults ?? 1),
+    children: Number(r.children ?? 0),
+    nightlyRate: Number(r.nightlyRate ?? r.package?.pricePerNight ?? 0),
+    advancePayment: advanceFromPayments !== undefined ? advanceFromPayments : Number(r.advancePayment ?? 0),
+    status: r.status || "PENDING",
+    notes: r.notes || "",
+    cancelReason: r.cancelReason || "",
+  };
 }
 
 // Check availability: does [checkIn, checkOut) conflict with active reservations or maintenance?
 export function checkAvailability(checkIn, checkOut, reservations, maintenance, excludeReservationId = null) {
-  if (!checkIn || !checkOut || checkIn >= checkOut) {
-    return { available: false, reason: "Invalid dates" };
+  const inKey = toDateKey(checkIn);
+  const outKey = toDateKey(checkOut);
+  if (!inKey || !outKey || inKey >= outKey) {
+    return { available: false, reason: "Check-out date must be after check-in date." };
   }
 
-  // Active reservations (PENDING, CONFIRMED, CHECKED_IN) block availability
-  // CANCELLED reservations do NOT block availability
+  // Only PENDING, CONFIRMED, and CHECKED_IN reservations block availability
   for (const r of reservations) {
-    if (excludeReservationId && r.id === excludeReservationId) continue;
-    if (r.status === "CANCELLED") continue;
+    if (excludeReservationId != null && r.id === excludeReservationId) continue;
+    if (!ACTIVE_RESERVATION_STATUSES.includes(r.status)) continue;
 
-    // Interval overlap: [checkIn, checkOut) intersects [r.checkInDate, r.checkOutDate)
-    if (checkIn < r.checkOutDate && checkOut > r.checkInDate) {
+    // Interval overlap: [inKey, outKey) intersects [r.checkInDate, r.checkOutDate)
+    if (inKey < r.checkOutDate && outKey > r.checkInDate) {
       return {
         available: false,
         conflictType: "RESERVATION",
@@ -198,9 +293,9 @@ export function checkAvailability(checkIn, checkOut, reservations, maintenance, 
     }
   }
 
-  // Maintenance blocks
+  // Maintenance / blocked periods
   for (const m of maintenance) {
-    if (checkIn < m.endDate && checkOut > m.startDate) {
+    if (inKey < m.endDate && outKey > m.startDate) {
       return {
         available: false,
         conflictType: "MAINTENANCE",

@@ -12,7 +12,14 @@ const { findClash } = require("../services/availability");
 
 const router = express.Router();
 
-const show = { include: { guest: true, package: true }, omit: { portalPasswordHash: true } }; // never send the password hash
+const show = {
+  include: {
+    guest: true,
+    package: true,
+    payments: { where: { isAdvance: true }, select: { amount: true } },
+  },
+  omit: { portalPasswordHash: true },
+}; // never send the password hash
 
 const date = z.string().date(); // "2026-11-10"
 const bookingFields = {
@@ -39,8 +46,12 @@ async function check(b, excludeId) {
 
   const from = new Date(b.checkInDate);
   const to = new Date(b.checkOutDate);
-  if (await findClash(from, to, excludeId)) {
-    throw new HttpError(409, "The cabana is not available for these dates", "DATES_UNAVAILABLE");
+  const clash = await findClash(from, to, excludeId);
+  if (clash) {
+    throw new HttpError(409, clash.reason || "The cabana is not available for these dates", "DATES_UNAVAILABLE", {
+      conflictType: clash.type,
+      conflictReference: clash.reference,
+    });
   }
   return { pkg, cabana, from, to };
 }
@@ -57,7 +68,12 @@ router.get("/availability", staff, validate(availabilityQuery, "query"), asyncHa
   const { from, to, excludeId } = req.query;
   if (to <= from) throw new HttpError(400, "to must be after from", "INVALID_DATES");
   const clash = await findClash(new Date(from), new Date(to), excludeId);
-  res.json({ available: !clash, conflictReference: clash?.reference ?? null });
+  res.json({
+    available: !clash,
+    conflictReference: clash?.reference ?? null,
+    conflictType: clash?.type ?? null,
+    reason: clash?.reason ?? null,
+  });
 }));
 
 // List, with optional filters. The calendar uses it too: ?from=2026-11-01&to=2026-12-01
