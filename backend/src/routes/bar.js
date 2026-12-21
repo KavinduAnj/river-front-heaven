@@ -132,11 +132,14 @@ router.get(
       where,
       include: {
         barItem: true,
-        reservation: true,
+        reservation: {
+          include: { guest: true },
+          omit: { portalPasswordHash: true },
+        },
         recordedBy: {
           select: {
             id: true,
-            name: true,
+            fullName: true,
           },
         },
       },

@@ -144,6 +144,15 @@ export default function BillingPage() {
       })
       .catch(() => {});
 
+    api("/bar-items?active=true")
+      .then((res) => {
+        if (isMounted && res.data?.length > 0) {
+          setBarItems(res.data);
+          setSelectedBarItem(res.data[0].id);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       isMounted = false;
     };
@@ -885,7 +894,7 @@ export default function BillingPage() {
                 >
                   {barItems.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} - Rs. {item.unitPrice.toLocaleString()}
+                      {item.name} - Rs. {Number(item.unitPrice).toLocaleString()}
                     </option>
                   ))}
                 </select>
