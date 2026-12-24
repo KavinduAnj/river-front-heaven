@@ -71,7 +71,10 @@ router.get(
             menuItem: true,
           },
         },
-        reservation: true,
+        reservation: {
+          include: { guest: true },
+          omit: { portalPasswordHash: true },
+        },
       },
       orderBy: {
         createdAt: "desc",
@@ -143,7 +146,10 @@ router.patch(
             menuItem: true,
           },
         },
-        reservation: true,
+        reservation: {
+          include: { guest: true },
+          omit: { portalPasswordHash: true },
+        },
       },
     });
 
