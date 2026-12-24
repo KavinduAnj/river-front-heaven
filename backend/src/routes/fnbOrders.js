@@ -8,6 +8,7 @@ const parseId = require("../utils/parseId");
 const validate = require("../middleware/validate");
 const { authenticate } = require("../middleware/auth");
 const chargePostingService = require("../services/chargePostingService");
+const { getIO } = require("../services/socket");
 
 const router = express.Router();
 
@@ -85,6 +86,7 @@ router.get(
   })
 );
 
+
 // Place a new F&B order
 router.post(
   "/fnb-orders",
@@ -100,9 +102,39 @@ router.post(
       userId: req.user.id,
     });
 
+    // Notify connected staff when a genuinely new order is created.
+    if (!result.deduplicated && result.order) {
+      try {
+        getIO().emit("fnb:order-created", {
+          order: {
+            id: result.order.id,
+            reservationId: result.order.reservationId,
+            status: result.order.status,
+            totalCost: result.order.totalCost,
+            createdAt: result.order.createdAt,
+            items: result.order.items.map((item) => ({
+              id: item.id,
+              menuItemId: item.menuItemId,
+              quantity: item.quantity,
+              customization: item.customization,
+              menuItem: item.menuItem
+                ? {
+                    id: item.menuItem.id,
+                    name: item.menuItem.name,
+                  }
+                : null,
+            })),
+          },
+        });
+      } catch (error) {
+        console.warn("F&B order event could not be emitted:", error.message);
+      }
+    }
+
     res.status(result.deduplicated ? 200 : 201).json(result);
   })
 );
+
 
 // Update an F&B order's status
 router.patch(
@@ -152,6 +184,31 @@ router.patch(
         },
       },
     });
+
+      // Notify connected staff when an order status changes.
+    try {
+      getIO().emit("fnb:order-status-changed", {
+        order: {
+          id: updatedOrder.id,
+          reservationId: updatedOrder.reservationId,
+          previousStatus: order.status,
+          status: updatedOrder.status,
+          items: updatedOrder.items.map((item) => ({
+            id: item.id,
+            menuItemId: item.menuItemId,
+            quantity: item.quantity,
+            menuItem: item.menuItem
+              ? {
+                  id: item.menuItem.id,
+                  name: item.menuItem.name,
+                }
+              : null,
+          })),
+        },
+      });
+    } catch (error) {
+      console.warn("F&B order status event could not be emitted:", error.message);
+    }
 
     res.json({ data: updatedOrder });
   })
