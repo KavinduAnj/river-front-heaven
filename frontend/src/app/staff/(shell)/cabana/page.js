@@ -1,9 +1,8 @@
-
+﻿
 "use client";
 
 import { useEffect, useState } from "react";
 import {
-    BedDouble,
     Pencil,
     Users,
     Heart,
@@ -17,6 +16,9 @@ import {
     ChevronLeft,
     ChevronRight,
 } from "lucide-react";
+
+import { PhotoManager } from "@/components/staff/cabana/PhotoManager";
+import { PublicPreview } from "@/components/staff/cabana/PublicPreview";
 
 import { api } from "@/lib/api";
 import { useStaff } from "@/lib/staff-context";
@@ -86,6 +88,7 @@ export default function CabanaPage() {
     const [packages, setPackages] = useState([]);
     const [packagesLoading, setPackagesLoading] = useState(true);
     const [packagesError, setPackagesError] = useState("");
+    const [packagesSuccess, setPackagesSuccess] = useState("");
     const [editingPackage, setEditingPackage] = useState(null);
     const [packageSaving, setPackageSaving] = useState(false);
     const [newInclusion, setNewInclusion] = useState("");
@@ -288,12 +291,41 @@ const [calendarMonth, setCalendarMonth] = useState(
             photoUrls,
         };
 
-        if (!payload.name || payload.maxGuests < 1) {
-            setError(
-                "Enter a valid cabana name and maximum guest count."
-            );
-            return;
+        if (payload.name.length < 2) {
+            setError("Cabana name must contain at least 2 characters.");
+        return;
         }
+
+        if (
+            !Number.isInteger(payload.maxGuests) ||
+            payload.maxGuests < 1
+        ) {
+            setError("Maximum guests must be a positive whole number.");
+        return;
+        }
+
+        const invalidPhoto = payload.photoUrls.some((value) => {
+        try {
+            const url = new URL(value);
+
+        return !["http:", "https:"].includes(url.protocol);
+        } catch {
+        return true;
+        }
+    });
+
+if (invalidPhoto) {
+    setError("Please enter valid HTTP or HTTPS photo URLs.");
+    return;
+}
+
+if (
+    new Set(payload.photoUrls).size !==
+    payload.photoUrls.length
+) {
+    setError("Duplicate photo URLs are not allowed.");
+    return;
+}
 
         if (localStorage.getItem("rfh_token") === "demo_staff_token") {
             setCabana({
@@ -377,6 +409,7 @@ const [calendarMonth, setCalendarMonth] = useState(
         if (!editingPackage) return;
 
         setPackagesError("");
+        setPackagesSuccess("");
 
         const payload = {
             name: editingPackage.name.trim(),
@@ -389,14 +422,44 @@ const [calendarMonth, setCalendarMonth] = useState(
         };
 
         if (
-            !payload.name ||
-            payload.pricePerNight <= 0 ||
-            payload.maxAdults < 1 ||
-            payload.maxChildren < 0
-        ) {
-            setPackagesError("Please enter valid package details.");
-            return;
-        }
+    payload.name.length < 2 ||
+    payload.name.length > 50
+) {
+    setPackagesError(
+        "Package name must contain 2 to 50 characters."
+    );
+    return;
+}
+
+if (
+    !Number.isFinite(payload.pricePerNight) ||
+    payload.pricePerNight <= 0
+) {
+    setPackagesError(
+        "Price per night must be greater than zero."
+    );
+    return;
+}
+
+if (
+    !Number.isInteger(payload.maxAdults) ||
+    payload.maxAdults < 1
+) {
+    setPackagesError(
+        "Maximum adults must be a positive whole number."
+    );
+    return;
+}
+
+if (
+    !Number.isInteger(payload.maxChildren) ||
+    payload.maxChildren < 0
+) {
+    setPackagesError(
+        "Maximum children must be zero or a positive whole number."
+    );
+    return;
+}
 
         const isDemo =
             localStorage.getItem("rfh_token") === "demo_staff_token";
@@ -444,6 +507,17 @@ const [calendarMonth, setCalendarMonth] = useState(
 
             setEditingPackage(null);
             setPackagesError("");
+
+            setPackagesSuccess(
+    isDemo
+        ? "Demo package updated. Changes are not published."
+        : editingPackage.id
+            ? "Package updated successfully."
+            : "New package created successfully."
+);
+
+setEditingPackage(null);
+setPackagesError("");
         } catch (err) {
             setPackagesError(
                 err.message || "Unable to save package."
@@ -622,6 +696,8 @@ const [calendarMonth, setCalendarMonth] = useState(
                 </p>
             </div>
 
+            <PublicPreview />
+
             {/* General messages */}
             {error && <Alert tone="error">{error}</Alert>}
             {success && <Alert tone="success">{success}</Alert>}
@@ -651,77 +727,17 @@ const [calendarMonth, setCalendarMonth] = useState(
                         <div className="grid gap-6 lg:grid-cols-2">
 
                             {/* Photo gallery */}
-                            <div>
-                                <div className="mb-3 flex items-center justify-between">
-                                    <h3 className="font-semibold text-ink">
-                                        Photo gallery
-                                    </h3>
-
-                                    <span className="text-xs text-muted">
-                                        {cabana.photoUrls?.length || 0} photos
-                                    </span>
-                                </div>
-
-                                {cabana.photoUrls?.length > 0 ? (
-                                    <div className="grid grid-cols-2 gap-3">
-                                        {cabana.photoUrls.map((url, index) => (
-                                            <div
-                                                key={index}
-                                                className={`overflow-hidden rounded-xl border border-line ${
-                                                    index === 0 ? "col-span-2" : ""
-                                                }`}
-                                            >
-                                                <img
-                                                    src={url}
-                                                    alt={`Cabana photo ${index + 1}`}
-                                                    className={`w-full object-cover ${
-                                                        index === 0 ? "h-48" : "h-28"
-                                                    }`}
-                                                />
-
-                                                {index === 0 && (
-                                                    <p className="bg-surface px-3 py-2 text-xs font-medium">
-                                                        Cover photo
-                                                    </p>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="grid h-48 place-items-center rounded-xl bg-surface text-muted">
-                                        <div className="text-center">
-                                            <BedDouble
-                                                size={32}
-                                                className="mx-auto mb-2"
-                                            />
-                                            No photos added yet
-                                        </div>
-                                    </div>
-                                )}
-
-                                {isAdmin && (
-                                    <div className="mt-4">
-                                        <label className="mb-2 block text-sm font-semibold text-ink">
-                                            Photo URLs (one per line)
-                                        </label>
-
-                                        <textarea
-                                            name="photoUrls"
-                                            value={form.photoUrls}
-                                            onChange={updateField}
-                                            rows={3}
-                                            placeholder="https://example.com/cabana-photo.jpg"
-                                            className="w-full rounded-xl border border-line p-3 text-sm outline-none focus:border-brand"
-                                        />
-
-                                        <p className="mt-1 text-xs text-muted">
-                                            The first URL will be used as the cover photo.
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Cabana information */}
+<PhotoManager
+    value={form.photoUrls}
+    onChange={(photoUrls) =>
+        setForm((previous) => ({
+            ...previous,
+            photoUrls,
+        }))
+    }
+    disabled={!isAdmin || saving}
+/>
+{/* Cabana information */}
                             <div className="space-y-5">
                                 <div>
                                     <label className="mb-2 block text-sm font-semibold text-ink">
@@ -844,6 +860,10 @@ const [calendarMonth, setCalendarMonth] = useState(
                     <Alert tone="error">{packagesError}</Alert>
                 )}
 
+                {packagesSuccess && (
+                    <Alert tone="success">{packagesSuccess}</Alert>
+                )}
+
                 {packagesLoading ? (
                     <p className="py-8 text-center text-muted">
                         Loading stay packages...
@@ -874,11 +894,23 @@ const [calendarMonth, setCalendarMonth] = useState(
                                                 {pkg.name}
                                             </h3>
 
-                                            <Badge
-                                                tone={pkg.isActive ? "green" : "grey"}
-                                            >
-                                                {pkg.isActive ? "Active" : "Inactive"}
-                                            </Badge>
+                                            <div className="mt-1 flex flex-wrap items-center gap-2">
+    <Badge tone={pkg.isActive ? "green" : "grey"}>
+        {pkg.isActive ? "Active" : "Inactive"}
+    </Badge>
+
+    <span
+        className={`rounded-full px-2 py-1 text-xs font-medium ${
+            pkg.isActive
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-gray-100 text-gray-600"
+        }`}
+    >
+        {pkg.isActive
+            ? "Public visibility enabled"
+            : "Hidden from public website"}
+    </span>
+</div>
                                         </div>
                                     </div>
 
@@ -1344,7 +1376,7 @@ const [calendarMonth, setCalendarMonth] = useState(
 
                             <p className="text-xs text-muted">
                                 The end date is exclusive. For example, selecting
-                                15–18 November blocks the nights of 15, 16 and 17 November.
+                                15â€“18 November blocks the nights of 15, 16 and 17 November.
                             </p>
 
                             {isAdmin ? (
@@ -1393,7 +1425,7 @@ const [calendarMonth, setCalendarMonth] = useState(
                                     <div>
                                         <p className="font-semibold text-ink">
                                             {String(period.startDate).slice(0, 10)}
-                                            {" – "}
+                                            {" â€“ "}
                                             {String(period.endDate).slice(0, 10)}
                                         </p>
 
@@ -1424,3 +1456,4 @@ const [calendarMonth, setCalendarMonth] = useState(
         </div>
     );
 }
+
