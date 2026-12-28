@@ -47,22 +47,18 @@ export default function BillingPage() {
 
   // Charge posting form state
   const [chargeType, setChargeType] = useState("BAR");
-  const [barItems, setBarItems] = useState([
-    { id: 1, name: "Lion Beer", unitPrice: 900 },
-    { id: 2, name: "Fresh King Coconut", unitPrice: 450 },
-    { id: 3, name: "Arrack Cocktail", unitPrice: 1600 },
-  ]);
-  const [selectedBarItem, setSelectedBarItem] = useState(1);
+  const [barItems, setBarItems] = useState([]);
+  const [selectedBarItem, setSelectedBarItem] = useState("");
   const [barQuantity, setBarQuantity] = useState(1);
 
-  const [activities, setActivities] = useState([
-    { id: 1, name: "Sunrise River Safari", unitPrice: 5000 },
-    { id: 2, name: "Udawalawe Wildlife Safari", unitPrice: 7500 },
-    { id: 3, name: "Guided River Kayaking", unitPrice: 3500 },
-  ]);
-  const [selectedActivity, setSelectedActivity] = useState(1);
+  const [activities, setActivities] = useState([]);
+  const [selectedActivity, setSelectedActivity] = useState("");
   const [activityParticipants, setActivityParticipants] = useState(2);
-  const [activityScheduledAt, setActivityScheduledAt] = useState("2026-11-14T09:00");
+  const [activityScheduledAt, setActivityScheduledAt] = useState(() => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  });
 
   const [adjustmentDesc, setAdjustmentDesc] = useState("");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
@@ -110,27 +106,11 @@ export default function BillingPage() {
           setSelectedResId(data[0].reservationId);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!isMounted) return;
-        const sample = [
-          {
-            reservationId: 1,
-            reference: "RFH-1001",
-            status: "CHECKED_IN",
-            guest: { fullName: "Test Guest", idNumber: "TEST-000001", phone: "0771234567" },
-            cabana: "The River Cabana",
-            checkInDate: "2026-11-10",
-            checkOutDate: "2026-11-13",
-            nights: 3,
-            grandTotal: 57500,
-            totalPaid: 15000,
-            balanceDue: 42500,
-            paymentStatus: "PARTIALLY_PAID",
-            isFinalized: false,
-          },
-        ];
-        setStays(sample);
-        setSelectedResId(1);
+        setStays([]);
+        setSelectedResId(null);
+        setError(err.message || "Unable to load active stays from the server.");
       })
       .finally(() => {
         if (isMounted) setLoadingStays(false);
@@ -140,6 +120,7 @@ export default function BillingPage() {
       .then((res) => {
         if (isMounted && res.data?.length > 0) {
           setActivities(res.data);
+          setSelectedActivity(res.data[0].id);
         }
       })
       .catch(() => {});
@@ -209,12 +190,20 @@ export default function BillingPage() {
         let payload = {};
 
         if (chargeType === "BAR") {
+          if (!selectedBarItem) {
+            setError("No active bar items are available to post.");
+            return;
+          }
           endpoint = `/billing/reservations/${selectedResId}/charges/bar`;
           payload = {
             barItemId: Number(selectedBarItem),
             quantity: Number(barQuantity),
           };
         } else if (chargeType === "ACTIVITY") {
+          if (!selectedActivity) {
+            setError("No activities are available to post.");
+            return;
+          }
           endpoint = `/billing/reservations/${selectedResId}/charges/activity`;
           payload = {
             activityId: Number(selectedActivity),
@@ -892,6 +881,9 @@ export default function BillingPage() {
                   onChange={(e) => setSelectedBarItem(e.target.value)}
                   className="w-full rounded-xl border border-line p-2 text-xs bg-white"
                 >
+                  {barItems.length === 0 && (
+                    <option value="">No active bar items loaded</option>
+                  )}
                   {barItems.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name} - Rs. {Number(item.unitPrice).toLocaleString()}
@@ -922,6 +914,9 @@ export default function BillingPage() {
                   onChange={(e) => setSelectedActivity(e.target.value)}
                   className="w-full rounded-xl border border-line p-2 text-xs bg-white"
                 >
+                  {activities.length === 0 && (
+                    <option value="">No activities loaded</option>
+                  )}
                   {activities.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name} - Rs. {Number(a.unitPrice || a.pricePerPerson).toLocaleString()} per person
