@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -5,14 +6,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
-    BedDouble,
+    Waves,
+    Home,
+    UtensilsCrossed,
+    ClipboardList,
+    Receipt,
+    ArrowUpRight,
+    Compass,
     CalendarDays,
+    BedDouble,
+    Users,
+    LogOut,
     CircleAlert,
     Info,
-    LogOut,
-    Receipt,
-    Users,
-    Waves,
 } from "lucide-react";
 
 import {
@@ -26,17 +32,69 @@ import { GuestOrdering } from "@/components/guest/GuestOrdering";
 function formatStayDate(value) {
     if (!value) return "--";
 
-    const d = new Date(value);
+    const date = new Date(value);
 
-    if (Number.isNaN(d.getTime())) {
+    if (Number.isNaN(date.getTime())) {
         return String(value).slice(0, 10);
     }
 
-    return d.toLocaleDateString("en-GB", {
+    return date.toLocaleDateString("en-GB", {
         day: "numeric",
         month: "short",
         year: "numeric",
     });
+}
+
+function ServiceCard({
+    icon: Icon,
+    title,
+    description,
+    onClick,
+    href,
+}) {
+    const className =
+        "group block w-full rounded-2xl border border-line bg-white p-6 text-left shadow-sm transition hover:border-brand hover:shadow-md cursor-pointer";
+
+    const content = (
+        <>
+            <div className="flex items-start justify-between">
+                <span className="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand">
+                    <Icon size={24} />
+                </span>
+
+                <ArrowUpRight
+                    size={20}
+                    className="text-muted transition group-hover:text-brand"
+                />
+            </div>
+
+            <h2 className="mt-6 text-lg font-bold text-ink">
+                {title}
+            </h2>
+
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+                {description}
+            </p>
+        </>
+    );
+
+    if (href) {
+        return (
+            <Link href={href} className={className}>
+                {content}
+            </Link>
+        );
+    }
+
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={className}
+        >
+            {content}
+        </button>
+    );
 }
 
 export default function GuestStayPage() {
@@ -45,6 +103,7 @@ export default function GuestStayPage() {
     const [stay, setStay] = useState(null);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState("home");
 
     useEffect(() => {
         if (!getGuestToken()) {
@@ -82,6 +141,39 @@ export default function GuestStayPage() {
         router.replace("/guest/login");
     }
 
+    const navigation = [
+        {
+            id: "home",
+            label: "Home",
+            icon: Home,
+        },
+        {
+            id: "menu",
+            label: "Menu",
+            icon: UtensilsCrossed,
+        },
+        {
+            id: "orders",
+            label: "Orders",
+            icon: ClipboardList,
+        },
+        {
+            id: "bill",
+            label: "Bill",
+            icon: Receipt,
+        },
+    ];
+
+    const orderingVisible = [
+        "menu",
+        "cart",
+        "orders",
+    ].includes(activeTab);
+
+    const totalGuests =
+        Number(stay?.adults || 0) +
+        Number(stay?.children || 0);
+
     if (loading) {
         return (
             <div className="grid min-h-screen place-items-center bg-surface text-sm text-muted">
@@ -90,230 +182,344 @@ export default function GuestStayPage() {
         );
     }
 
-    const totalGuests = stay
-        ? (stay.adults || 0) + (stay.children || 0)
-        : 0;
-
     return (
         <div className="min-h-screen bg-surface">
 
-            {/* Guest Portal Header */}
+            {/* Header */}
             <header className="bg-brand text-white">
-
-                <div className="mx-auto flex h-20 max-w-4xl items-center justify-between px-6">
+                <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
 
                     <Link
                         href="/guest"
                         className="flex items-center gap-3"
                     >
-                        <span className="grid size-10 place-items-center rounded-full border border-white/70">
-                            <Waves size={20} />
+                        <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/70">
+                            <Waves size={23} />
                         </span>
 
                         <span>
-                            <span className="block font-bold leading-tight">
+                            <span className="block font-bold leading-tight sm:text-lg">
                                 River Front Heaven
                             </span>
 
                             <span className="block text-xs text-white/75">
-                                Guest Portal
+                                Sri Lanka
                             </span>
                         </span>
                     </Link>
 
-                    {/* Sign Out */}
                     <button
                         type="button"
                         onClick={handleSignOut}
-                        className="inline-flex items-center gap-2 rounded-xl border border-white/50 px-4 py-2 text-sm font-medium transition hover:bg-white/10 cursor-pointer"
+                        className="flex items-center gap-2 rounded-xl border border-white/40 px-3 py-2 text-sm font-medium transition hover:bg-white/10 cursor-pointer"
                     >
                         <LogOut size={16} />
                         Sign out
                     </button>
 
                 </div>
-
             </header>
 
-            {/* Main Content */}
-            <main className="mx-auto max-w-4xl px-6 py-10">
+            {/* Navigation */}
+            <nav
+                aria-label="Guest navigation"
+                className="border-b border-line bg-white"
+            >
+                <div className="mx-auto grid max-w-7xl grid-cols-4 gap-1 px-3 py-3 sm:flex sm:gap-3 sm:px-8">
+
+                    {navigation.map((item) => {
+                        const Icon = item.icon;
+
+                        const selected =
+                            activeTab === item.id ||
+                            (item.id === "menu" &&
+                                activeTab === "cart");
+
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() =>
+                                    setActiveTab(item.id)
+                                }
+                                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-semibold transition sm:px-6 sm:text-sm cursor-pointer ${
+                                    selected
+                                        ? "bg-brand-soft text-brand"
+                                        : "text-muted hover:bg-surface"
+                                }`}
+                            >
+                                <Icon size={17} />
+                                {item.label}
+                            </button>
+                        );
+                    })}
+
+                </div>
+            </nav>
+
+            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
 
                 {error ? (
-
-                    /* Error State */
-                    <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
-
+                    <div
+                        role="alert"
+                        className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800"
+                    >
                         <CircleAlert
                             size={20}
                             className="shrink-0"
                         />
-
-                        <span>{error}</span>
-
+                        {error}
                     </div>
-
                 ) : (
-
                     <>
-
-                        {/* Active Stay Details */}
-                        <div className="rounded-2xl border border-line bg-white p-6 shadow-xs sm:p-8">
-
-                            <div className="flex flex-wrap items-start justify-between gap-4">
-
-                                <div>
-                                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand">
-                                        Active stay
+                        {/* Home Dashboard */}
+                        {activeTab === "home" && (
+                            <>
+                                <div className="mb-8">
+                                    <p className="text-sm font-semibold text-brand">
+                                        The River Cabana
                                     </p>
 
-                                    <h1 className="mt-1.5 text-2xl font-extrabold text-ink sm:text-3xl">
-                                        Welcome to The River Cabana
+                                    <h1 className="mt-2 text-3xl font-extrabold text-ink sm:text-4xl">
+                                        Welcome to River Front Heaven
                                     </h1>
+
+                                    <p className="mt-3 text-sm text-muted">
+                                        Everything you need for a comfortable stay.
+                                    </p>
                                 </div>
 
-                                <span className="rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-bold text-brand-dark">
-                                    Ref: {stay?.reference}
-                                </span>
-
-                            </div>
-
-                            {/* Temporary Password Notice */}
-                            {stay?.mustChangePassword && (
-
-                                <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-
-                                    <Info
-                                        size={18}
-                                        className="mt-0.5 shrink-0 text-amber-700"
-                                    />
-
-                                    <span>
-                                        You are signed in with a temporary
-                                        check-in password. Please ask
-                                        reception if you would like a new one.
-                                    </span>
-
-                                </div>
-
-                            )}
-
-                            {/* Reservation Information */}
-                            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-
-                                {/* Package */}
-                                <div className="rounded-xl border border-line bg-surface/60 p-4">
-
-                                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-
-                                        <BedDouble
-                                            size={14}
-                                            className="text-brand"
+                                {stay?.mustChangePassword && (
+                                    <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                        <Info
+                                            size={18}
+                                            className="shrink-0"
                                         />
 
-                                        Package
+                                        <p>
+                                            You are signed in with a temporary
+                                            check-in password. Please ask
+                                            reception if you would like a new one.
+                                        </p>
+                                    </div>
+                                )}
 
-                                    </p>
+                                <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
 
-                                    <p className="mt-1.5 text-base font-bold text-ink">
-                                        {stay?.package || "--"}
-                                    </p>
+                                    {/* Service Cards */}
+                                    <div className="grid gap-5 sm:grid-cols-2">
 
-                                </div>
-
-                                {/* Stay Dates */}
-                                <div className="rounded-xl border border-line bg-surface/60 p-4">
-
-                                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-
-                                        <CalendarDays
-                                            size={14}
-                                            className="text-brand"
+                                        <ServiceCard
+                                            icon={UtensilsCrossed}
+                                            title="Order food and drinks"
+                                            description="Browse our menu and enjoy dining during your stay."
+                                            onClick={() =>
+                                                setActiveTab("menu")
+                                            }
                                         />
 
-                                        Dates
-
-                                    </p>
-
-                                    <p className="mt-1.5 text-sm font-bold text-ink">
-
-                                        {formatStayDate(
-                                            stay?.checkInDate
-                                        )}
-
-                                        {" – "}
-
-                                        {formatStayDate(
-                                            stay?.checkOutDate
-                                        )}
-
-                                    </p>
-
-                                </div>
-
-                                {/* Number of Guests */}
-                                <div className="rounded-xl border border-line bg-surface/60 p-4">
-
-                                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-
-                                        <Users
-                                            size={14}
-                                            className="text-brand"
+                                        <ServiceCard
+                                            icon={Compass}
+                                            title="Activities and safaris"
+                                            description="Discover outdoor activities and exciting experiences."
+                                            href="/activities"
                                         />
 
-                                        Guests
+                                        <ServiceCard
+                                            icon={ClipboardList}
+                                            title="My orders"
+                                            description="View your orders and track their current status."
+                                            onClick={() =>
+                                                setActiveTab("orders")
+                                            }
+                                        />
 
-                                    </p>
+                                        <ServiceCard
+                                            icon={Receipt}
+                                            title="My bill"
+                                            description="View your stay charges and billing information."
+                                            onClick={() =>
+                                                setActiveTab("bill")
+                                            }
+                                        />
 
-                                    <p className="mt-1.5 text-base font-bold text-ink">
+                                    </div>
 
-                                        {totalGuests} (
-                                        {stay?.adults ?? 0} adults
+                                    {/* Right Sidebar */}
+                                    <aside className="space-y-5">
 
-                                        {stay?.children
-                                            ? `, ${stay.children} children`
-                                            : ""}
+                                        {/* Running Bill */}
+                                        <div className="rounded-2xl bg-brand p-6 text-white shadow-sm">
 
-                                        )
+                                            <div className="flex items-center gap-2">
+                                                <Receipt size={20} />
+                                                <h2 className="font-semibold">
+                                                    Running bill
+                                                </h2>
+                                            </div>
 
-                                    </p>
+                                            <p className="mt-5 text-sm text-white/75">
+                                                Current total
+                                            </p>
+
+                                            <p className="mt-2 text-3xl font-extrabold">
+                                                LKR --
+                                            </p>
+
+                                            <p className="mt-3 text-xs text-white/75">
+                                                Live billing information is not yet connected.
+                                            </p>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setActiveTab("bill")
+                                                }
+                                                className="mt-5 w-full rounded-xl border border-white/40 px-4 py-3 text-sm font-semibold transition hover:bg-white/10 cursor-pointer"
+                                            >
+                                                View bill details
+                                            </button>
+
+                                        </div>
+
+                                        {/* Stay Details */}
+                                        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+
+                                            <h2 className="text-lg font-bold text-ink">
+                                                Your stay
+                                            </h2>
+
+                                            <div className="mt-5 space-y-5">
+
+                                                <div className="flex gap-3">
+                                                    <CalendarDays
+                                                        size={20}
+                                                        className="shrink-0 text-brand"
+                                                    />
+                                                    <div>
+                                                        <p className="text-xs text-muted">
+                                                            Check-in
+                                                        </p>
+                                                        <p className="mt-1 font-semibold text-ink">
+                                                            {formatStayDate(
+                                                                stay?.checkInDate
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-3">
+                                                    <CalendarDays
+                                                        size={20}
+                                                        className="shrink-0 text-brand"
+                                                    />
+                                                    <div>
+                                                        <p className="text-xs text-muted">
+                                                            Check-out
+                                                        </p>
+                                                        <p className="mt-1 font-semibold text-ink">
+                                                            {formatStayDate(
+                                                                stay?.checkOutDate
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-3">
+                                                    <BedDouble
+                                                        size={20}
+                                                        className="shrink-0 text-brand"
+                                                    />
+                                                    <div>
+                                                        <p className="text-xs text-muted">
+                                                            Package
+                                                        </p>
+                                                        <p className="mt-1 font-semibold text-ink">
+                                                            {stay?.package || "--"}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex gap-3">
+                                                    <Users
+                                                        size={20}
+                                                        className="shrink-0 text-brand"
+                                                    />
+                                                    <div>
+                                                        <p className="text-xs text-muted">
+                                                            Guests
+                                                        </p>
+                                                        <p className="mt-1 font-semibold text-ink">
+                                                            {totalGuests} guests
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+
+                                            <div className="mt-5 border-t border-line pt-4 text-xs text-muted">
+                                                Booking reference
+
+                                                <p className="mt-1 text-sm font-bold text-brand">
+                                                    {stay?.reference || "--"}
+                                                </p>
+                                            </div>
+
+                                        </div>
+                                    </aside>
 
                                 </div>
+                            </>
+                        )}
 
-                            </div>
-
+                        {/* Ordering - keep mounted to preserve cart */}
+                        <div hidden={!orderingVisible}>
+                            <GuestOrdering
+                                activeTab={activeTab}
+                                setActiveTab={setActiveTab}
+                            />
                         </div>
 
-                        {/* Guest Services */}
-                        <div className="mt-8 space-y-6">
+                        {/* Billing */}
+                        {activeTab === "bill" && (
+                            <div className="rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
 
-                            {/* T28 - Guest Food & Drink Ordering */}
-                            <GuestOrdering />
-
-                            {/* Running Bill - Existing Feature */}
-                            <div className="rounded-2xl border border-line bg-white p-6">
-
-                                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
-                                    <Receipt size={20} />
+                                <span className="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand">
+                                    <Receipt size={24} />
                                 </span>
 
-                                <h2 className="mt-4 text-base font-bold text-ink">
-                                    Running bill
-                                </h2>
+                                <h1 className="mt-5 text-2xl font-extrabold text-ink">
+                                    My bill
+                                </h1>
 
-                                <p className="mt-1 text-sm text-muted">
+                                <p className="mt-3 text-sm text-muted">
                                     Live stay charges and bill breakdown
-                                    will appear here soon.
+                                    will appear here once the billing
+                                    service is connected.
                                 </p>
 
-                            </div>
+                                <div className="mt-6 rounded-xl bg-surface p-5">
+                                    <p className="text-sm text-muted">
+                                        Current total
+                                    </p>
 
-                        </div>
+                                    <p className="mt-2 text-3xl font-bold text-brand">
+                                        LKR --
+                                    </p>
+                                </div>
+
+                            </div>
+                        )}
 
                     </>
-
                 )}
 
             </main>
+
+            <footer className="mt-8 border-t border-line bg-white px-4 py-6 text-center text-xs text-muted">
+                River Front Heaven · Guest Portal
+            </footer>
 
         </div>
     );

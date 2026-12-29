@@ -1,6 +1,12 @@
+
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 
 import {
     UtensilsCrossed,
@@ -14,9 +20,10 @@ import { GuestMenu } from "./GuestMenu";
 import { OrderCart } from "./OrderCart";
 import { OrderTracking } from "./OrderTracking";
 
-export function GuestOrdering() {
-    const [activeTab, setActiveTab] = useState("menu");
-
+export function GuestOrdering({
+    activeTab,
+    setActiveTab,
+}) {
     // Menu state
     const [menuItems, setMenuItems] = useState([]);
     const [menuLoading, setMenuLoading] = useState(true);
@@ -39,6 +46,7 @@ export function GuestOrdering() {
     const [ordersLoading, setOrdersLoading] = useState(false);
     const [ordersError, setOrdersError] = useState("");
 
+    // Calculate cart item count
     const cartCount = cart.reduce(
         (sum, item) => sum + item.quantity,
         0
@@ -101,6 +109,17 @@ export function GuestOrdering() {
         return () => clearTimeout(timer);
     }, [loadMenu]);
 
+    // Load orders when Orders tab is selected
+    useEffect(() => {
+        if (activeTab !== "orders") return;
+
+        const timer = setTimeout(() => {
+            loadOrders();
+        }, 0);
+
+        return () => clearTimeout(timer);
+    }, [activeTab, loadOrders]);
+
     // Reset submission key when cart changes
     function resetOrderAttempt() {
         orderKeyRef.current = null;
@@ -160,7 +179,10 @@ export function GuestOrdering() {
         setCart((previous) =>
             previous.map((item) =>
                 item.cartId === cartId
-                    ? { ...item, quantity }
+                    ? {
+                          ...item,
+                          quantity,
+                      }
                     : item
             )
         );
@@ -189,25 +211,25 @@ export function GuestOrdering() {
         resetOrderAttempt();
     }
 
-    // Change active tab
+    // Change active navigation tab
     function changeTab(tab) {
         if (submittingRef.current) return;
 
         setActiveTab(tab);
         setSuccess("");
-
-        if (tab === "orders") {
-            loadOrders();
-        }
     }
 
     // Submit guest order
     async function submitOrder() {
-        if (submittingRef.current || cart.length === 0) {
+        if (
+            submittingRef.current ||
+            cart.length === 0
+        ) {
             return;
         }
 
         submittingRef.current = true;
+
         setSubmitting(true);
         setSubmitError("");
         setSuccess("");
@@ -235,20 +257,24 @@ export function GuestOrdering() {
                 body: payload,
             });
 
+            // Clear cart after successful submission
             setCart([]);
             setSpecialNotes("");
+
             orderKeyRef.current = null;
 
-            setSuccess("Your order was placed successfully.");
+            setSuccess(
+                "Your order was placed successfully."
+            );
 
+            // Navigate to order tracking
             setActiveTab("orders");
-
-            await loadOrders();
         } catch (error) {
             setSubmitError(
                 error.status === 404
                     ? "Guest ordering service is not available yet."
-                    : error.message || "Unable to place your order."
+                    : error.message ||
+                          "Unable to place your order."
             );
         } finally {
             submittingRef.current = false;
@@ -256,6 +282,7 @@ export function GuestOrdering() {
         }
     }
 
+    // Ordering navigation tabs
     const tabs = [
         {
             id: "menu",
@@ -301,15 +328,20 @@ export function GuestOrdering() {
                             key={tab.id}
                             type="button"
                             disabled={submitting}
-                            aria-pressed={activeTab === tab.id}
-                            onClick={() => changeTab(tab.id)}
-                            className={`flex flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition sm:flex-row sm:text-sm disabled:opacity-50 ${
+                            aria-pressed={
+                                activeTab === tab.id
+                            }
+                            onClick={() =>
+                                changeTab(tab.id)
+                            }
+                            className={`flex flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition sm:flex-row sm:text-sm disabled:opacity-50 cursor-pointer ${
                                 activeTab === tab.id
                                     ? "bg-brand text-white"
                                     : "text-muted hover:bg-brand-soft hover:text-brand"
                             }`}
                         >
                             <Icon size={18} />
+
                             {tab.label}
                         </button>
                     );
