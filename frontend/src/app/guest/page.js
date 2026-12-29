@@ -286,27 +286,23 @@ export default function GuestStayPage() {
                         {/* Guest Services */}
                         <div className="mt-8 space-y-6">
 
-                            {/* T28 - Guest Food & Drink Ordering */}
-                            <GuestOrdering />
-
-                            {/* Running Bill - Existing Feature */}
-                            <div className="rounded-2xl border border-line bg-white p-6">
-
+                            <Link
+                                href="/guest/bill"
+                                className="group block rounded-2xl border border-line bg-white p-6 transition hover:border-brand/40 hover:shadow-xs"
+                            >
                                 <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
                                     <Receipt size={20} />
                                 </span>
-
-                                <h2 className="mt-4 text-base font-bold text-ink">
+                                <h2 className="mt-4 text-base font-bold text-ink group-hover:text-brand">
                                     Running bill
                                 </h2>
-
                                 <p className="mt-1 text-sm text-muted">
-                                    Live stay charges and bill breakdown
-                                    will appear here soon.
+                                    View your itemized stay charges, orders, payments, and live balance due.
                                 </p>
-
-                            </div>
-
+                                <span className="mt-3 inline-block text-xs font-bold text-brand group-hover:underline">
+                                    View running bill &rarr;
+                                </span>
+                            </Link>
                         </div>
 
                     </>
