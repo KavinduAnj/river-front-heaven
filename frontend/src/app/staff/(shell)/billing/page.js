@@ -59,6 +59,95 @@ function methodLabel(method) {
   return "Cash";
 }
 
+const DEMO_STAYS = [
+  {
+    reservationId: 1,
+    reference: "RFH-0261",
+    status: "CHECKED_IN",
+    guest: { fullName: "Nimal Fernando", idNumber: "199145607890", phone: "+94 71 987 6543" },
+    cabana: "One private cabana",
+    checkInDate: "2026-10-08",
+    checkOutDate: "2026-10-10",
+    nights: 2,
+    grandTotal: 49100,
+    totalPaid: 25000,
+    balanceDue: 24100,
+    paymentStatus: "PARTIALLY_PAID",
+    isFinalized: false,
+  },
+];
+
+const DEMO_BILL = {
+  reservation: {
+    id: 1,
+    reference: "RFH-0261",
+    status: "CHECKED_IN",
+    checkInDate: "2026-10-08",
+    checkOutDate: "2026-10-10",
+    nights: 2,
+    adults: 2,
+    children: 0,
+    cabana: { id: 1, name: "One private cabana" },
+    package: { id: 1, name: "Couple" },
+    guest: { fullName: "Nimal Fernando", idNumber: "199145607890", phone: "+94 71 987 6543" },
+    isFinalized: false,
+    invoice: null,
+  },
+  charges: {
+    accommodation: {
+      id: "acc-1",
+      nights: 2,
+      nightlyRate: 15000,
+      checkInDate: "2026-10-08",
+      checkOutDate: "2026-10-10",
+      amount: 30000,
+    },
+    activities: [
+      { id: "act-1", name: "Sunrise river safari", scheduledAt: "2026-10-09T06:30:00Z", participants: 2, unitPrice: 5000, amount: 10000 },
+      { id: "act-2", name: "Guided nature walk", scheduledAt: "2026-10-09T16:00:00Z", participants: 2, unitPrice: 2000, amount: 4000 },
+    ],
+    bar: [
+      { id: "bar-1", name: "Lion Lager", recordedAt: "2026-10-08T19:00:00Z", quantity: 2, unitPrice: 900, amount: 1800 },
+      { id: "bar-2", name: "Ceylon arrack", recordedAt: "2026-10-09T20:00:00Z", quantity: 1, unitPrice: 1100, amount: 1100 },
+    ],
+    foodBeverage: [
+      {
+        id: "fnb-1",
+        sourceId: 1,
+        placedAt: "2026-10-08T13:00:00Z",
+        items: [
+          { name: "Chicken rice & curry", quantity: 1, unitPrice: 1800, customization: "Single serving" },
+          { name: "Vegetable kottu", quantity: 1, unitPrice: 1400, customization: "Single serving" },
+        ],
+        amount: 3200,
+      },
+    ],
+    adjustments: [
+      { id: "adj-1", description: "Welcome discount", reason: "Signed correction · included in subtotal", createdAt: "2026-10-08T14:00:00Z", amount: -1000 },
+    ],
+  },
+  payments: [
+    { id: "pay-1", paidAt: "2026-10-05T10:00:00Z", method: "BANK_TRANSFER", isAdvance: true, note: "Deposit · bank reference", recordedBy: "Front desk", amount: 15000 },
+    { id: "pay-2", paidAt: "2026-10-08T15:00:00Z", method: "CASH", isAdvance: false, note: "Reception receipt", recordedBy: "Front desk", amount: 10000 },
+  ],
+  financials: {
+    subtotalAccommodation: 30000,
+    subtotalActivities: 14000,
+    subtotalBar: 2900,
+    subtotalFoodBeverage: 3200,
+    subtotalAdjustments: -1000,
+    grossCharges: 49100,
+    serviceChargePercent: 0,
+    serviceChargeAmount: 0,
+    taxPercent: 0,
+    taxAmount: 0,
+    grandTotal: 49100,
+    totalPaid: 25000,
+    balanceDue: 24100,
+    paymentStatus: "PARTIALLY_PAID",
+  },
+};
+
 function GroupHeader({ icon: Icon, title }) {
   return (
     <tr className="bg-surface/40">
@@ -140,6 +229,32 @@ export default function BillingPage() {
   // Load active stays, bar items, and activities on mount
   useEffect(() => {
     let isMounted = true;
+    const isDemo = getToken() === "demo_staff_token";
+
+    if (isDemo) {
+      queueMicrotask(() => {
+        if (!isMounted) return;
+        setStays(DEMO_STAYS);
+        setSelectedResId(DEMO_STAYS[0].reservationId);
+        setActiveBill(DEMO_BILL);
+        setBarItems([
+          { id: 1, name: "Lion Lager", unitPrice: 900 },
+          { id: 2, name: "Ceylon arrack", unitPrice: 1100 },
+        ]);
+        setSelectedBarItem(1);
+        setActivities([
+          { id: 1, name: "Sunrise river safari", unitPrice: 5000 },
+          { id: 2, name: "Guided nature walk", unitPrice: 2000 },
+        ]);
+        setSelectedActivity(1);
+        setLoadingStays(false);
+        setLoadingBill(false);
+      });
+      return () => {
+        isMounted = false;
+      };
+    }
+
     api("/billing/active-stays")
       .then((res) => {
         if (!isMounted) return;
@@ -185,6 +300,7 @@ export default function BillingPage() {
   // Fetch bill whenever selected reservation changes
   useEffect(() => {
     if (!selectedResId) return;
+    if (getToken() === "demo_staff_token") return;
     let isMounted = true;
     api(`/billing/reservations/${selectedResId}/bill`)
       .then((bill) => {
@@ -208,6 +324,11 @@ export default function BillingPage() {
   async function handleSyncBill() {
     if (!selectedResId) return;
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        flashSuccess("Bill verified (Demo Mode) — 0 duplicates found.");
+        return;
+      }
+
       try {
         setError("");
         const res = await api(`/billing/reservations/${selectedResId}/sync`, { method: "POST" });
@@ -225,6 +346,12 @@ export default function BillingPage() {
 
     setError("");
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        setChargeDrawerOpen(false);
+        flashSuccess("Charge posted (Demo Mode).");
+        return;
+      }
+
       try {
         let endpoint = "";
         let payload = {};
@@ -290,6 +417,38 @@ export default function BillingPage() {
 
     setError("");
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        setActiveBill((prev) => {
+          if (!prev) return prev;
+          const nextPayments = [
+            ...prev.payments,
+            {
+              id: `pay-${Date.now()}`,
+              paidAt: payDate || getTodayInputValue(),
+              method: payMethod,
+              isAdvance: false,
+              note: "Reception receipt",
+              recordedBy: "Front desk",
+              amount,
+            },
+          ];
+          const totalPaid = nextPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+          return {
+            ...prev,
+            payments: nextPayments,
+            financials: {
+              ...prev.financials,
+              totalPaid,
+              balanceDue: Math.max(0, Number(prev.financials.grandTotal) - totalPaid),
+            },
+          };
+        });
+        setPayAmount("");
+        setPayDate(getTodayInputValue());
+        flashSuccess("Payment recorded (Demo Mode).");
+        return;
+      }
+
       try {
         await api(`/billing/reservations/${selectedResId}/payments`, {
           method: "POST",
@@ -361,6 +520,25 @@ export default function BillingPage() {
   async function handleCheckout() {
     if (!selectedResId) return;
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        setCheckoutModalOpen(false);
+        setActiveBill((prev) =>
+          prev
+            ? {
+                ...prev,
+                reservation: {
+                  ...prev.reservation,
+                  status: "CHECKED_OUT",
+                  isFinalized: true,
+                  invoice: { invoiceNumber: customInvoiceNumber.trim() || "INV-DEMO-0261" },
+                },
+              }
+            : prev
+        );
+        flashSuccess("Bill finalized and checked out (Demo Mode).");
+        return;
+      }
+
       try {
         const res = await api(`/billing/reservations/${selectedResId}/checkout`, {
           method: "POST",
