@@ -243,11 +243,10 @@ export default function GuestStayPage() {
                                 onClick={() =>
                                     setActiveTab(item.id)
                                 }
-                                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-semibold transition sm:px-6 sm:text-sm cursor-pointer ${
-                                    selected
+                                className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-xs font-semibold transition sm:px-6 sm:text-sm cursor-pointer ${selected
                                         ? "bg-brand-soft text-brand"
                                         : "text-muted hover:bg-surface"
-                                }`}
+                                    }`}
                             >
                                 <Icon size={17} />
                                 {item.label}
@@ -485,26 +484,26 @@ export default function GuestStayPage() {
                         {activeTab === "bill" && (
                             <div className="rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
 
-                            <Link
-                                href="/guest/bill"
-                                className="group block rounded-2xl border border-line bg-white p-6 transition hover:border-brand/40 hover:shadow-xs"
-                            >
-                                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
-                                    <Receipt size={20} />
-                                </span>
-                                <h2 className="mt-4 text-base font-bold text-ink group-hover:text-brand">
-                                    Running bill
-                                </h2>
-                                <p className="mt-1 text-sm text-muted">
-                                    View your itemized stay charges, orders, payments, and live balance due.
-                                </p>
-                                <span className="mt-3 inline-block text-xs font-bold text-brand group-hover:underline">
-                                    View running bill &rarr;
-                                </span>
-                            </Link>
-                        </div>
-
+                                <Link
+                                    href="/guest/bill"
+                                    className="group block rounded-2xl border border-line bg-white p-6 transition hover:border-brand/40 hover:shadow-xs"
+                                >
+                                    <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
+                                        <Receipt size={20} />
+                                    </span>
+                                    <h2 className="mt-4 text-base font-bold text-ink group-hover:text-brand">
+                                        Running bill
+                                    </h2>
+                                    <p className="mt-1 text-sm text-muted">
+                                        View your itemized stay charges, orders, payments, and live balance due.
+                                    </p>
+                                    <span className="mt-3 inline-block text-xs font-bold text-brand group-hover:underline">
+                                        View running bill &rarr;
+                                    </span>
+                                </Link>
                             </div>
+
+
                         )}
 
                     </>
