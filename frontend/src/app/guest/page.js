@@ -485,29 +485,24 @@ export default function GuestStayPage() {
                         {activeTab === "bill" && (
                             <div className="rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
 
-                                <span className="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand">
-                                    <Receipt size={24} />
+                            <Link
+                                href="/guest/bill"
+                                className="group block rounded-2xl border border-line bg-white p-6 transition hover:border-brand/40 hover:shadow-xs"
+                            >
+                                <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand">
+                                    <Receipt size={20} />
                                 </span>
-
-                                <h1 className="mt-5 text-2xl font-extrabold text-ink">
-                                    My bill
-                                </h1>
-
-                                <p className="mt-3 text-sm text-muted">
-                                    Live stay charges and bill breakdown
-                                    will appear here once the billing
-                                    service is connected.
+                                <h2 className="mt-4 text-base font-bold text-ink group-hover:text-brand">
+                                    Running bill
+                                </h2>
+                                <p className="mt-1 text-sm text-muted">
+                                    View your itemized stay charges, orders, payments, and live balance due.
                                 </p>
-
-                                <div className="mt-6 rounded-xl bg-surface p-5">
-                                    <p className="text-sm text-muted">
-                                        Current total
-                                    </p>
-
-                                    <p className="mt-2 text-3xl font-bold text-brand">
-                                        LKR --
-                                    </p>
-                                </div>
+                                <span className="mt-3 inline-block text-xs font-bold text-brand group-hover:underline">
+                                    View running bill &rarr;
+                                </span>
+                            </Link>
+                        </div>
 
                             </div>
                         )}
