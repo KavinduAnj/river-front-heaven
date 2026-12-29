@@ -2,30 +2,164 @@
 
 import { useState, useEffect, useTransition } from "react";
 import {
-  Receipt,
+  BedDouble,
+  Binoculars,
+  Wine,
+  UtensilsCrossed,
+  SlidersHorizontal,
+  FileText,
+  LogOut,
+  Check,
+  Info,
+  ShieldCheck,
   Search,
   Plus,
   RefreshCw,
-  ShieldCheck,
-  CreditCard,
   CheckCircle2,
-  AlertCircle,
-  FileText,
-  Calendar,
-  Utensils,
-  Wine,
-  Compass,
-  DollarSign,
-  ChevronRight,
+  Loader2,
   Download,
 } from "lucide-react";
 import { api, getToken } from "@/lib/api";
 import { Button } from "@/components/staff/ui/Button";
-import { Card } from "@/components/staff/ui/Card";
 import { Badge } from "@/components/staff/ui/Badge";
 import { Drawer } from "@/components/staff/ui/Drawer";
 import { Alert } from "@/components/staff/ui/Alert";
-import { Table, Th, Td } from "@/components/staff/ui/Table";
+
+const PAYMENT_METHODS = [
+  { value: "CASH", label: "Cash" },
+  { value: "CARD", label: "Card" },
+  { value: "BANK_TRANSFER", label: "Bank transfer" },
+];
+
+function formatLkr(amount) {
+  return `LKR ${Number(amount || 0).toLocaleString("en-LK", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function getTodayInputValue() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function methodLabel(method) {
+  if (method === "BANK_TRANSFER") return "Bank transfer";
+  if (method === "CARD") return "Card";
+  return "Cash";
+}
+
+const DEMO_STAYS = [
+  {
+    reservationId: 1,
+    reference: "RFH-0261",
+    status: "CHECKED_IN",
+    guest: { fullName: "Nimal Fernando", idNumber: "199145607890", phone: "+94 71 987 6543" },
+    cabana: "One private cabana",
+    checkInDate: "2026-10-08",
+    checkOutDate: "2026-10-10",
+    nights: 2,
+    grandTotal: 49100,
+    totalPaid: 25000,
+    balanceDue: 24100,
+    paymentStatus: "PARTIALLY_PAID",
+    isFinalized: false,
+  },
+];
+
+const DEMO_BILL = {
+  reservation: {
+    id: 1,
+    reference: "RFH-0261",
+    status: "CHECKED_IN",
+    checkInDate: "2026-10-08",
+    checkOutDate: "2026-10-10",
+    nights: 2,
+    adults: 2,
+    children: 0,
+    cabana: { id: 1, name: "One private cabana" },
+    package: { id: 1, name: "Couple" },
+    guest: { fullName: "Nimal Fernando", idNumber: "199145607890", phone: "+94 71 987 6543" },
+    isFinalized: false,
+    invoice: null,
+  },
+  charges: {
+    accommodation: {
+      id: "acc-1",
+      nights: 2,
+      nightlyRate: 15000,
+      checkInDate: "2026-10-08",
+      checkOutDate: "2026-10-10",
+      amount: 30000,
+    },
+    activities: [
+      { id: "act-1", name: "Sunrise river safari", scheduledAt: "2026-10-09T06:30:00Z", participants: 2, unitPrice: 5000, amount: 10000 },
+      { id: "act-2", name: "Guided nature walk", scheduledAt: "2026-10-09T16:00:00Z", participants: 2, unitPrice: 2000, amount: 4000 },
+    ],
+    bar: [
+      { id: "bar-1", name: "Lion Lager", recordedAt: "2026-10-08T19:00:00Z", quantity: 2, unitPrice: 900, amount: 1800 },
+      { id: "bar-2", name: "Ceylon arrack", recordedAt: "2026-10-09T20:00:00Z", quantity: 1, unitPrice: 1100, amount: 1100 },
+    ],
+    foodBeverage: [
+      {
+        id: "fnb-1",
+        sourceId: 1,
+        placedAt: "2026-10-08T13:00:00Z",
+        items: [
+          { name: "Chicken rice & curry", quantity: 1, unitPrice: 1800, customization: "Single serving" },
+          { name: "Vegetable kottu", quantity: 1, unitPrice: 1400, customization: "Single serving" },
+        ],
+        amount: 3200,
+      },
+    ],
+    adjustments: [
+      { id: "adj-1", description: "Welcome discount", reason: "Signed correction · included in subtotal", createdAt: "2026-10-08T14:00:00Z", amount: -1000 },
+    ],
+  },
+  payments: [
+    { id: "pay-1", paidAt: "2026-10-05T10:00:00Z", method: "BANK_TRANSFER", isAdvance: true, note: "Deposit · bank reference", recordedBy: "Front desk", amount: 15000 },
+    { id: "pay-2", paidAt: "2026-10-08T15:00:00Z", method: "CASH", isAdvance: false, note: "Reception receipt", recordedBy: "Front desk", amount: 10000 },
+  ],
+  financials: {
+    subtotalAccommodation: 30000,
+    subtotalActivities: 14000,
+    subtotalBar: 2900,
+    subtotalFoodBeverage: 3200,
+    subtotalAdjustments: -1000,
+    grossCharges: 49100,
+    serviceChargePercent: 0,
+    serviceChargeAmount: 0,
+    taxPercent: 0,
+    taxAmount: 0,
+    grandTotal: 49100,
+    totalPaid: 25000,
+    balanceDue: 24100,
+    paymentStatus: "PARTIALLY_PAID",
+  },
+};
+
+function GroupHeader({ icon: Icon, title }) {
+  return (
+    <tr className="bg-surface/40">
+      <td colSpan={4} className="px-6 py-2.5">
+        <div className="flex items-center gap-2 text-xs font-bold text-brand">
+          <Icon size={15} />
+          <span>{title}</span>
+        </div>
+      </td>
+    </tr>
+  );
+}
 
 export default function BillingPage() {
   const [stays, setStays] = useState([]);
@@ -38,9 +172,8 @@ export default function BillingPage() {
   const [activeBill, setActiveBill] = useState(null);
   const [loadingBill, setLoadingBill] = useState(false);
 
-  // Modals & Drawers
+  // Drawers & Modals
   const [chargeDrawerOpen, setChargeDrawerOpen] = useState(false);
-  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [customInvoiceNumber, setCustomInvoiceNumber] = useState("");
@@ -64,24 +197,23 @@ export default function BillingPage() {
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
   const [adjustmentReason, setAdjustmentReason] = useState("");
 
-  // Payment form state
+  // Inline Record Payment form state (matches mockup right column)
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState("CASH");
-  const [payAdvance, setPayAdvance] = useState(false);
-  const [payNote, setPayNote] = useState("");
+  const [payDate, setPayDate] = useState(() => getTodayInputValue());
 
   const [isPending, startTransition] = useTransition();
 
-  // Helper to re-fetch stays
-  const refreshStays = () => {
-    return api("/billing/active-stays")
-      .then((res) => {
-        setStays(res.data || []);
-      })
-      .catch(() => {});
+  const flashSuccess = (msg) => {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(""), 4000);
   };
 
-  // Helper to re-fetch bill
+  const refreshStays = () =>
+    api("/billing/active-stays")
+      .then((res) => setStays(res.data || []))
+      .catch(() => {});
+
   const refreshBill = (resId) => {
     if (!resId) return Promise.resolve();
     return api(`/billing/reservations/${resId}/bill`)
@@ -94,9 +226,35 @@ export default function BillingPage() {
       });
   };
 
-  // Load active stays on mount
+  // Load active stays, bar items, and activities on mount
   useEffect(() => {
     let isMounted = true;
+    const isDemo = getToken() === "demo_staff_token";
+
+    if (isDemo) {
+      queueMicrotask(() => {
+        if (!isMounted) return;
+        setStays(DEMO_STAYS);
+        setSelectedResId(DEMO_STAYS[0].reservationId);
+        setActiveBill(DEMO_BILL);
+        setBarItems([
+          { id: 1, name: "Lion Lager", unitPrice: 900 },
+          { id: 2, name: "Ceylon arrack", unitPrice: 1100 },
+        ]);
+        setSelectedBarItem(1);
+        setActivities([
+          { id: 1, name: "Sunrise river safari", unitPrice: 5000 },
+          { id: 2, name: "Guided nature walk", unitPrice: 2000 },
+        ]);
+        setSelectedActivity(1);
+        setLoadingStays(false);
+        setLoadingBill(false);
+      });
+      return () => {
+        isMounted = false;
+      };
+    }
+
     api("/billing/active-stays")
       .then((res) => {
         if (!isMounted) return;
@@ -139,9 +297,10 @@ export default function BillingPage() {
     };
   }, []);
 
-  // Fetch bill when selected reservation changes
+  // Fetch bill whenever selected reservation changes
   useEffect(() => {
     if (!selectedResId) return;
+    if (getToken() === "demo_staff_token") return;
     let isMounted = true;
     api(`/billing/reservations/${selectedResId}/bill`)
       .then((bill) => {
@@ -162,29 +321,37 @@ export default function BillingPage() {
     };
   }, [selectedResId]);
 
-  // Synchronize charges (automated check and deduplication)
   async function handleSyncBill() {
     if (!selectedResId) return;
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        flashSuccess("Bill verified (Demo Mode) — 0 duplicates found.");
+        return;
+      }
+
       try {
         setError("");
         const res = await api(`/billing/reservations/${selectedResId}/sync`, { method: "POST" });
         setActiveBill(res.bill);
-        setSuccessMsg("Bill automatically synchronized! All charges verified with 0 duplicates.");
-        setTimeout(() => setSuccessMsg(""), 4000);
+        flashSuccess("Bill synchronized — all charges verified with 0 duplicates.");
       } catch (err) {
         setError(err.message || "Sync failed.");
       }
     });
   }
 
-  // Post a new charge
   async function handlePostCharge(e) {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     if (!selectedResId) return;
 
     setError("");
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        setChargeDrawerOpen(false);
+        flashSuccess("Charge posted (Demo Mode).");
+        return;
+      }
+
       try {
         let endpoint = "";
         let payload = {};
@@ -219,60 +386,91 @@ export default function BillingPage() {
           };
         }
 
-        const result = await api(endpoint, {
-          method: "POST",
-          body: payload,
-        });
-
+        const result = await api(endpoint, { method: "POST", body: payload });
         setChargeDrawerOpen(false);
-        // Refresh bill
+        setAdjustmentDesc("");
+        setAdjustmentAmount("");
+        setAdjustmentReason("");
         await refreshBill(selectedResId);
         await refreshStays();
 
-        setSuccessMsg(
+        flashSuccess(
           result.deduplicated
             ? "Duplicate charge detected and prevented. Bill reflects verified totals."
-            : "Charge successfully posted to guest bill!"
+            : "Charge successfully posted to guest bill."
         );
-        setTimeout(() => setSuccessMsg(""), 4000);
       } catch (err) {
         setError(err.message || "Failed to post charge.");
       }
     });
   }
 
-  // Record a payment
   async function handlePostPayment(e) {
     e.preventDefault();
     if (!selectedResId) return;
 
+    const amount = parseFloat(payAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Enter a valid payment amount greater than 0.");
+      return;
+    }
+
     setError("");
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        setActiveBill((prev) => {
+          if (!prev) return prev;
+          const nextPayments = [
+            ...prev.payments,
+            {
+              id: `pay-${Date.now()}`,
+              paidAt: payDate || getTodayInputValue(),
+              method: payMethod,
+              isAdvance: false,
+              note: "Reception receipt",
+              recordedBy: "Front desk",
+              amount,
+            },
+          ];
+          const totalPaid = nextPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+          return {
+            ...prev,
+            payments: nextPayments,
+            financials: {
+              ...prev.financials,
+              totalPaid,
+              balanceDue: Math.max(0, Number(prev.financials.grandTotal) - totalPaid),
+            },
+          };
+        });
+        setPayAmount("");
+        setPayDate(getTodayInputValue());
+        flashSuccess("Payment recorded (Demo Mode).");
+        return;
+      }
+
       try {
         await api(`/billing/reservations/${selectedResId}/payments`, {
           method: "POST",
           body: {
-            amount: parseFloat(payAmount),
+            amount,
             method: payMethod,
-            isAdvance: payAdvance,
-            note: payNote,
+            isAdvance: false,
+            note: payDate ? `Received at reception · ${payDate}` : "Received at reception",
           },
         });
 
-        setPaymentModalOpen(false);
         setPayAmount("");
-        setPayNote("");
+        setPayDate(getTodayInputValue());
         await refreshBill(selectedResId);
         await refreshStays();
-        setSuccessMsg("Payment recorded successfully!");
-        setTimeout(() => setSuccessMsg(""), 4000);
+        flashSuccess("Payment recorded successfully.");
       } catch (err) {
         setError(err.message || "Failed to record payment.");
       }
     });
   }
 
-  // Download or preview PDF invoice/folio
   async function handleDownloadPdf(download = false) {
     if (!selectedResId) return;
     setDownloadingPdf(true);
@@ -283,9 +481,7 @@ export default function BillingPage() {
       const url = `${apiUrl}/billing/reservations/${selectedResId}/invoice/pdf${download ? "?download=true" : ""}`;
 
       const response = await fetch(url, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       });
 
       if (!response.ok) {
@@ -307,13 +503,12 @@ export default function BillingPage() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setSuccessMsg("PDF Invoice downloaded successfully!");
+        flashSuccess("PDF invoice downloaded.");
       } else {
         window.open(blobUrl, "_blank");
-        setSuccessMsg("PDF Invoice opened in new tab for preview / print.");
+        flashSuccess("PDF invoice opened in a new tab.");
       }
 
-      setTimeout(() => setSuccessMsg(""), 4000);
       setTimeout(() => window.URL.revokeObjectURL(blobUrl), 10000);
     } catch (err) {
       setError(err.message || "Failed to generate PDF invoice.");
@@ -322,25 +517,40 @@ export default function BillingPage() {
     }
   }
 
-  // Finalize bill and checkout
   async function handleCheckout() {
     if (!selectedResId) return;
     startTransition(async () => {
+      if (getToken() === "demo_staff_token") {
+        setCheckoutModalOpen(false);
+        setActiveBill((prev) =>
+          prev
+            ? {
+                ...prev,
+                reservation: {
+                  ...prev.reservation,
+                  status: "CHECKED_OUT",
+                  isFinalized: true,
+                  invoice: { invoiceNumber: customInvoiceNumber.trim() || "INV-DEMO-0261" },
+                },
+              }
+            : prev
+        );
+        flashSuccess("Bill finalized and checked out (Demo Mode).");
+        return;
+      }
+
       try {
         const res = await api(`/billing/reservations/${selectedResId}/checkout`, {
           method: "POST",
-          body: {
-            invoiceNumber: customInvoiceNumber.trim() || undefined,
-          },
+          body: { invoiceNumber: customInvoiceNumber.trim() || undefined },
         });
         setCheckoutModalOpen(false);
         setCustomInvoiceNumber("");
         await refreshBill(selectedResId);
         await refreshStays();
-        setSuccessMsg(
-          `Bill finalized and Invoice #${res.invoice?.invoiceNumber || ""} issued! Reservation marked as checked out.`
+        flashSuccess(
+          `Bill finalized and Invoice #${res.invoice?.invoiceNumber || ""} issued.`
         );
-        setTimeout(() => setSuccessMsg(""), 5000);
       } catch (err) {
         setError(err.message || "Failed to finalize bill.");
       }
@@ -353,552 +563,729 @@ export default function BillingPage() {
       s.guest?.fullName?.toLowerCase().includes(search.toLowerCase())
   );
 
+  // Derived itemized rows & summary numbers matching the mockup
+  const reservation = activeBill?.reservation;
+  const charges = activeBill?.charges;
+  const payments = activeBill?.payments || [];
+  const fin = activeBill?.financials;
+
+  const accommodationRow = charges?.accommodation;
+  const activityRows = charges?.activities || [];
+  const barRows = charges?.bar || [];
+  const fnbLineItems = (charges?.foodBeverage || []).flatMap((order) =>
+    order.items?.length
+      ? order.items.map((it, idx) => ({
+          id: `${order.id}-${idx}`,
+          name: it.name,
+          placedAt: order.placedAt,
+          customization: it.customization,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          amount: Number(it.unitPrice || 0) * Number(it.quantity || 1),
+        }))
+      : [
+          {
+            id: order.id,
+            name: order.itemsSummary || `Order #${order.sourceId}`,
+            placedAt: order.placedAt,
+            customization: null,
+            quantity: 1,
+            unitPrice: order.amount,
+            amount: order.amount,
+          },
+        ]
+  );
+  const adjustmentRows = charges?.adjustments || [];
+
+  const totalEntries =
+    (accommodationRow ? 1 : 0) +
+    activityRows.length +
+    barRows.length +
+    fnbLineItems.length +
+    adjustmentRows.length;
+
+  const positiveAdjustments = adjustmentRows
+    .filter((a) => Number(a.amount) > 0)
+    .reduce((sum, a) => sum + Number(a.amount), 0);
+  const discountsTotal = adjustmentRows
+    .filter((a) => Number(a.amount) < 0)
+    .reduce((sum, a) => sum + Math.abs(Number(a.amount)), 0);
+
+  const subtotalBeforeDiscounts =
+    Number(fin?.subtotalAccommodation || 0) +
+    Number(fin?.subtotalActivities || 0) +
+    Number(fin?.subtotalFoodBeverage || 0) +
+    Number(fin?.subtotalBar || 0) +
+    positiveAdjustments;
+
+  const taxesAndService =
+    Number(fin?.serviceChargeAmount || 0) + Number(fin?.taxAmount || 0);
+
+  const partyText = reservation?.adults
+    ? `${reservation.adults} ${reservation.adults === 1 ? "adult" : "adults"}${
+        reservation.children
+          ? `, ${reservation.children} ${reservation.children === 1 ? "child" : "children"}`
+          : ""
+      }`
+    : null;
+
+  const isFinalized = Boolean(reservation?.isFinalized);
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Top Title & Action Bar */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold text-ink flex items-center gap-3">
-            <Receipt className="size-8 text-brand" />
-            Billing & Charge-Posting Service
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+            Guest bill
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Automatically add applicable bookings and service orders to guest bills with duplicate prevention.
+            Review stay charges, record reception payments and prepare for check-out.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={handleSyncBill}
-            disabled={!selectedResId || isPending}
-            className="h-10 text-xs sm:text-sm"
-          >
-            <RefreshCw className={`size-4 ${isPending ? "animate-spin" : ""}`} />
-            Sync & Audit Charges
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => setChargeDrawerOpen(true)}
-            disabled={!selectedResId || activeBill?.reservation?.isFinalized}
-            className="h-10 text-xs sm:text-sm"
-          >
-            <Plus className="size-4" />
-            Post Charge
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setPayAmount(activeBill?.financials?.balanceDue > 0 ? String(activeBill.financials.balanceDue) : "");
-              setPaymentModalOpen(true);
-            }}
-            disabled={!selectedResId || activeBill?.reservation?.isFinalized}
-            className="h-10 text-xs sm:text-sm border-emerald-300 text-emerald-800 hover:bg-emerald-50"
-          >
-            <CreditCard className="size-4" />
-            Record Payment
-          </Button>
-          <Button
-            variant="outline"
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
             onClick={() => handleDownloadPdf(false)}
             disabled={!selectedResId || downloadingPdf || isPending}
-            className="h-10 text-xs sm:text-sm border-slate-300 text-slate-700 hover:bg-slate-50"
-            title="Preview or print PDF invoice/folio"
+            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <FileText className="size-4 text-sky-600" />
-            PDF Invoice
-          </Button>
+            {downloadingPdf ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} className="text-brand" />}
+            Generate invoice (PDF)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCheckoutModalOpen(true)}
+            disabled={!selectedResId || isFinalized || isPending}
+            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-ink transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <LogOut size={16} />
+            {isFinalized ? "Checked out" : "Check out"}
+          </button>
         </div>
       </div>
+
+      {/* Compact Active Stay Switcher (shown when searching or switching stays) */}
+      {stays.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white px-4 py-2.5">
+          <div className="relative min-w-[200px] flex-1 sm:max-w-[260px]">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              type="text"
+              placeholder="Search stay or guest..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 w-full rounded-lg border border-line bg-surface/60 pl-8 pr-3 text-xs text-ink outline-none focus:border-brand focus:bg-white"
+            />
+          </div>
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 overflow-x-auto">
+            {filteredStays.map((s) => {
+              const selected = selectedResId === s.reservationId;
+              return (
+                <button
+                  key={s.reservationId}
+                  type="button"
+                  onClick={() => setSelectedResId(s.reservationId)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    selected
+                      ? "border-brand bg-brand-soft text-brand-dark"
+                      : "border-line bg-surface/50 text-muted hover:bg-surface hover:text-ink"
+                  }`}
+                >
+                  <span className="font-mono font-bold">{s.reference}</span>
+                  <span className="hidden sm:inline">{s.guest?.fullName}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Alerts */}
       {error && (
         <Alert tone="error">
-          <div className="flex justify-between items-center w-full">
+          <div className="flex w-full items-center justify-between gap-4">
             <span>{error}</span>
-            <button onClick={() => setError("")} className="text-xs underline ml-4">
+            <button type="button" onClick={() => setError("")} className="text-xs underline">
               Dismiss
             </button>
           </div>
         </Alert>
       )}
-
       {successMsg && (
         <Alert tone="success">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="size-4 shrink-0" />
+            <CheckCircle2 size={16} className="shrink-0" />
             <span>{successMsg}</span>
           </div>
         </Alert>
       )}
 
-      {/* Main Grid: Stays list on left, Full Bill Folio on right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Active Stays */}
-        <div className="lg:col-span-4 space-y-4">
-          <Card className="p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-ink">Active Stays</h2>
-              <span className="text-xs text-muted">{filteredStays.length} active</span>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 size-4 text-muted" />
-              <input
-                type="text"
-                placeholder="Search reference or guest..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-line bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-            </div>
-
-            {/* Stays List */}
-            {loadingStays ? (
-              <div className="py-8 text-center text-xs text-muted">Loading active stays...</div>
-            ) : filteredStays.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted">No active reservations found.</div>
-            ) : (
-              <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
-                {filteredStays.map((s) => {
-                  const isSelected = selectedResId === s.reservationId;
-                  return (
-                    <div
-                      key={s.reservationId}
-                      onClick={() => setSelectedResId(s.reservationId)}
-                      className={`cursor-pointer rounded-xl p-3 border transition-all text-left ${
-                        isSelected
-                          ? "border-accent bg-amber-50/50 shadow-sm"
-                          : "border-line bg-white hover:bg-surface"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-sm text-ink">{s.reference}</span>
-                        <Badge status={s.status} />
-                      </div>
-                      <div className="text-xs font-semibold text-slate-800 mt-1">
-                        {s.guest?.fullName || "Guest"}
-                      </div>
-                      <div className="text-[11px] text-muted flex items-center justify-between mt-2 pt-2 border-t border-line/60">
-                        <span>{s.cabana || "The River Cabana"}</span>
-                        <div className="text-right">
-                          <span className="font-bold text-ink">
-                            Rs. {Number(s.balanceDue || 0).toLocaleString()}
-                          </span>
-                          <span className="text-[10px] text-muted ml-1">due</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
+      {loadingStays ? (
+        <div className="rounded-2xl border border-line bg-white p-12 text-center text-sm text-muted">
+          Loading active stays...
         </div>
+      ) : stays.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-white p-12 text-center text-sm text-muted">
+          No active stays available for billing right now.
+        </div>
+      ) : loadingBill || !activeBill ? (
+        <div className="rounded-2xl border border-line bg-white p-12 text-center text-sm text-muted">
+          <RefreshCw className="mx-auto mb-2 size-5 animate-spin text-brand" />
+          Loading guest bill...
+        </div>
+      ) : (
+        <>
+          {/* Guest Summary Banner Card */}
+          <section className="rounded-2xl border border-line bg-white p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-extrabold text-ink">
+                  {reservation?.guest?.fullName || "Guest"}
+                </h2>
+                <p className="mt-1 text-xs text-muted">
+                  Reservation <span className="font-mono font-semibold text-ink">{reservation?.reference}</span>
+                  {partyText ? ` · ${partyText}` : ""}
+                  {` · ${reservation?.cabana?.name || "One private cabana"}`}
+                </p>
+              </div>
 
-        {/* Right Column: Complete Bill Folio */}
-        <div className="lg:col-span-8 space-y-4">
-          {loadingBill ? (
-            <Card className="p-12 text-center text-muted">
-              <RefreshCw className="size-6 animate-spin mx-auto mb-2" />
-              Loading guest bill & charge postings...
-            </Card>
-          ) : !activeBill ? (
-            <Card className="p-12 text-center text-muted">
-              Select a reservation from the left to view its running bill.
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {/* Guest & Reservation Info Banner */}
-              <Card className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {reservation?.package?.name && (
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    {reservation.package.name} package
+                  </span>
+                )}
+                <Badge status={reservation?.status || "CHECKED_IN"} className="text-xs" />
+                {isFinalized && reservation?.invoice?.invoiceNumber && (
+                  <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    Invoice {reservation.invoice.invoiceNumber}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-4">
+              <div>
+                <div className="text-xs text-muted">Check-in</div>
+                <div className="mt-0.5 text-sm font-bold text-ink">
+                  {formatDate(reservation?.checkInDate)}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">Check-out</div>
+                <div className="mt-0.5 text-sm font-bold text-ink">
+                  {formatDate(reservation?.checkOutDate)}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">Duration</div>
+                <div className="mt-0.5 text-sm font-bold text-ink">
+                  {reservation?.nights || 0} {reservation?.nights === 1 ? "night" : "nights"}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">Accommodation rate</div>
+                <div className="mt-0.5 text-sm font-bold text-ink">
+                  {formatLkr(accommodationRow?.nightlyRate)} / night
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Main 2-Column Layout */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* LEFT COLUMN: Itemized Charges + Payments */}
+            <div className="space-y-6 lg:col-span-8">
+              {/* Itemized Charges Card */}
+              <section className="overflow-hidden rounded-2xl border border-line bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-5">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl font-extrabold text-ink">
-                        {activeBill.reservation.reference}
-                      </span>
-                      <Badge status={activeBill.reservation.status} />
-                      {activeBill.reservation.isFinalized && (
-                        <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                          Invoiced: {activeBill.reservation.invoice?.invoiceNumber}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted mt-0.5">
-                      Guest: <span className="font-medium text-ink">{activeBill.reservation.guest?.fullName}</span> (
-                      ID: {activeBill.reservation.guest?.idNumber}) • Phone:{" "}
-                      {activeBill.reservation.guest?.phone || "N/A"}
+                    <h2 className="text-xl font-extrabold text-ink">Itemized charges</h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {totalEntries} {totalEntries === 1 ? "entry" : "entries"} · 5 charge groups
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => handleDownloadPdf(false)}
-                      disabled={downloadingPdf}
-                      className="h-9 px-3 text-xs flex items-center gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-50"
-                      title="Preview PDF in a new tab"
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-xs font-medium text-muted">All amounts in LKR</span>
+                    <button
+                      type="button"
+                      onClick={handleSyncBill}
+                      disabled={isPending}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-muted hover:bg-surface hover:text-ink disabled:opacity-50"
+                      title="Verify and deduplicate charges"
                     >
-                      <FileText className="size-4 text-sky-600" />
-                      {activeBill.reservation.isFinalized ? "View Invoice PDF" : "Preview Folio PDF"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => handleDownloadPdf(true)}
-                      disabled={downloadingPdf}
-                      className="h-9 px-3 text-xs flex items-center gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
-                      title="Download PDF Invoice file"
-                    >
-                      <Download className="size-4 text-emerald-600" />
-                      Download PDF
-                    </Button>
-                    {!activeBill.reservation.isFinalized && (
-                      <Button
-                        variant="primary"
-                        onClick={() => setCheckoutModalOpen(true)}
-                        className="h-9 px-4 text-xs bg-slate-900 text-white hover:bg-slate-800"
+                      <RefreshCw size={12} className={isPending ? "animate-spin" : ""} />
+                      Sync
+                    </button>
+                    {!isFinalized && (
+                      <button
+                        type="button"
+                        onClick={() => setChargeDrawerOpen(true)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft/60 px-2.5 text-xs font-bold text-brand hover:bg-brand-soft"
                       >
-                        Finalize & Issue Invoice
-                      </Button>
+                        <Plus size={13} />
+                        Add charge
+                      </button>
                     )}
                   </div>
                 </div>
 
-                {/* Deduplication Guarantee Status */}
-                <div className="mt-3 flex items-center justify-between rounded-xl bg-emerald-50/80 p-2.5 border border-emerald-200 text-emerald-900 text-xs">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
-                    <span>
-                      <strong className="font-bold">Duplicate Prevention Active:</strong> All charges linked to{" "}
-                      {activeBill.reservation.reference}. {activeBill.deduplicationAudit?.totalChargeLineItems || 0} unique
-                      charge records verified (0 duplicates).
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
-                    Clean Folio
-                  </span>
-                </div>
-              </Card>
-
-              {/* Itemized Charges Breakdown */}
-              <div className="space-y-4">
-                {/* 1. Stay Accommodation */}
-                <Card className="overflow-hidden">
-                  <div className="bg-surface px-5 py-3 border-b border-line flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                      <Calendar className="size-4 text-amber-600" />
-                      Accommodation Charges
-                    </div>
-                    <span className="text-xs font-semibold text-ink">
-                      Rs. {Number(activeBill.charges.accommodation?.amount || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-4 text-xs space-y-2">
-                    <div className="flex justify-between items-center py-1">
-                      <div>
-                        <div className="font-medium text-slate-900">
-                          {activeBill.charges.accommodation?.description}
-                        </div>
-                        <div className="text-muted text-[11px]">
-                          Dates: {new Date(activeBill.charges.accommodation?.checkInDate).toLocaleDateString()} to{" "}
-                          {new Date(activeBill.charges.accommodation?.checkOutDate).toLocaleDateString()}
-                        </div>
-                      </div>
-                      <div className="font-bold text-slate-800">
-                        Rs. {Number(activeBill.charges.accommodation?.amount || 0).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-
-                {/* 2. Activities & Safaris */}
-                <Card className="overflow-hidden">
-                  <div className="bg-surface px-5 py-3 border-b border-line flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                      <Compass className="size-4 text-sky-600" />
-                      Activities & Safaris ({activeBill.charges.activities?.length || 0})
-                    </div>
-                    <span className="text-xs font-semibold text-ink">
-                      Rs. {Number(activeBill.financials?.subtotalActivities || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-4 text-xs">
-                    {!activeBill.charges.activities?.length ? (
-                      <p className="text-muted text-center py-2">No activities booked for this stay.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {activeBill.charges.activities.map((a) => (
-                          <div
-                            key={a.id}
-                            className="flex justify-between items-center py-1.5 border-b border-line/50 last:border-0"
-                          >
-                            <div>
-                              <div className="font-medium text-slate-900 flex items-center gap-2">
-                                {a.name}
-                                <span className="text-[10px] text-muted">
-                                  ({a.participants} participants @ Rs. {a.unitPrice.toLocaleString()})
-                                </span>
-                              </div>
-                              <div className="text-[11px] text-muted">
-                                Scheduled: {new Date(a.scheduledAt).toLocaleString()}
-                              </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-xs font-semibold text-muted">
+                        <th className="px-6 py-3">Description</th>
+                        <th className="px-4 py-3 text-right">Qty</th>
+                        <th className="px-4 py-3 text-right">Unit price</th>
+                        <th className="px-6 py-3 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {/* 1. Accommodation */}
+                      <GroupHeader icon={BedDouble} title="Accommodation" />
+                      {accommodationRow && (
+                        <tr>
+                          <td className="px-6 py-3.5">
+                            <div className="font-semibold text-ink">
+                              {reservation?.package?.name || "Stay"} package × {accommodationRow.nights}{" "}
+                              {accommodationRow.nights === 1 ? "night" : "nights"}
                             </div>
-                            <span className="font-bold text-slate-800">
-                              Rs. {Number(a.amount).toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </Card>
-
-                {/* 3. Food & Beverage Orders */}
-                <Card className="overflow-hidden">
-                  <div className="bg-surface px-5 py-3 border-b border-line flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                      <Utensils className="size-4 text-emerald-600" />
-                      Food & Beverage Orders ({activeBill.charges.foodBeverage?.length || 0})
-                    </div>
-                    <span className="text-xs font-semibold text-ink">
-                      Rs. {Number(activeBill.financials?.subtotalFoodBeverage || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-4 text-xs">
-                    {!activeBill.charges.foodBeverage?.length ? (
-                      <p className="text-muted text-center py-2">No F&B orders recorded for this stay.</p>
-                    ) : (
-                      <div className="space-y-3">
-                        {activeBill.charges.foodBeverage.map((o) => (
-                          <div
-                            key={o.id}
-                            className="py-1.5 border-b border-line/50 last:border-0 flex justify-between items-start"
-                          >
-                            <div>
-                              <div className="font-medium text-slate-900">
-                                Order #{o.sourceId} • {o.itemsSummary}
-                              </div>
-                              <div className="text-[11px] text-muted">
-                                Placed: {new Date(o.placedAt).toLocaleString()} • Status: {o.status}
-                              </div>
+                            <div className="mt-0.5 text-xs text-muted">
+                              {formatLkr(accommodationRow.nightlyRate)} each ·{" "}
+                              {reservation?.cabana?.name || "One private cabana"}
                             </div>
-                            <span className="font-bold text-slate-800">
-                              Rs. {Number(o.amount).toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </Card>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                            {accommodationRow.nights} {accommodationRow.nights === 1 ? "night" : "nights"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                            {formatLkr(accommodationRow.nightlyRate)}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-3.5 text-right font-bold text-ink">
+                            {formatLkr(accommodationRow.amount)}
+                          </td>
+                        </tr>
+                      )}
 
-                {/* 4. Bar Orders */}
-                <Card className="overflow-hidden">
-                  <div className="bg-surface px-5 py-3 border-b border-line flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-bold text-ink">
-                      <Wine className="size-4 text-purple-600" />
-                      Bar Orders ({activeBill.charges.bar?.length || 0})
-                    </div>
-                    <span className="text-xs font-semibold text-ink">
-                      Rs. {Number(activeBill.financials?.subtotalBar || 0).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-4 text-xs">
-                    {!activeBill.charges.bar?.length ? (
-                      <p className="text-muted text-center py-2">No bar orders recorded for this stay.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {activeBill.charges.bar.map((b) => (
-                          <div
-                            key={b.id}
-                            className="flex justify-between items-center py-1.5 border-b border-line/50 last:border-0"
-                          >
-                            <div>
-                              <div className="font-medium text-slate-900">
-                                {b.name} (Qty: {b.quantity} @ Rs. {b.unitPrice.toLocaleString()})
-                              </div>
-                              <div className="text-[11px] text-muted">
-                                Recorded: {new Date(b.recordedAt).toLocaleString()}
-                              </div>
-                            </div>
-                            <span className="font-bold text-slate-800">
-                              Rs. {Number(b.amount).toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </Card>
-
-                {/* 5. Adjustments & Payments */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Adjustments */}
-                  <Card className="overflow-hidden">
-                    <div className="bg-surface px-4 py-2.5 border-b border-line flex items-center justify-between text-xs font-bold text-ink">
-                      <span>Adjustments ({activeBill.charges.adjustments?.length || 0})</span>
-                      <span>Rs. {Number(activeBill.financials?.subtotalAdjustments || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="p-3 text-xs space-y-2">
-                      {!activeBill.charges.adjustments?.length ? (
-                        <p className="text-muted text-center py-2">No adjustments.</p>
+                      {/* 2. Activities and safaris */}
+                      <GroupHeader icon={Binoculars} title="Activities and safaris" />
+                      {activityRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-3 text-xs text-muted">
+                            No activities booked for this stay.
+                          </td>
+                        </tr>
                       ) : (
-                        activeBill.charges.adjustments.map((adj) => (
-                          <div key={adj.id} className="flex justify-between items-center py-1">
-                            <div>
-                              <span className="font-medium text-slate-900">{adj.description}</span>
-                              {adj.reason && <p className="text-[11px] text-muted">{adj.reason}</p>}
-                            </div>
-                            <span
-                              className={`font-bold ${
-                                adj.amount < 0 ? "text-emerald-700" : "text-slate-800"
+                        activityRows.map((a) => (
+                          <tr key={a.id}>
+                            <td className="px-6 py-3.5">
+                              <div className="font-semibold text-ink">{a.name}</div>
+                              <div className="mt-0.5 text-xs text-muted">
+                                {formatDate(a.scheduledAt)} · {a.participants}{" "}
+                                {a.participants === 1 ? "guest" : "guests"}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                              {a.participants}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                              {formatLkr(a.unitPrice)}
+                            </td>
+                            <td className="whitespace-nowrap px-6 py-3.5 text-right font-bold text-ink">
+                              {formatLkr(a.amount)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+
+                      {/* 3. Bar */}
+                      <GroupHeader icon={Wine} title="Bar" />
+                      {barRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-3 text-xs text-muted">
+                            No bar orders recorded for this stay.
+                          </td>
+                        </tr>
+                      ) : (
+                        barRows.map((b) => (
+                          <tr key={b.id}>
+                            <td className="px-6 py-3.5">
+                              <div className="font-semibold text-ink">{b.name}</div>
+                              <div className="mt-0.5 text-xs text-muted">
+                                {formatDate(b.recordedAt)}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                              {b.quantity}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                              {formatLkr(b.unitPrice)}
+                            </td>
+                            <td className="whitespace-nowrap px-6 py-3.5 text-right font-bold text-ink">
+                              {formatLkr(b.amount)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+
+                      {/* 4. Food and beverage */}
+                      <GroupHeader icon={UtensilsCrossed} title="Food and beverage" />
+                      {fnbLineItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-3 text-xs text-muted">
+                            No food &amp; beverage orders recorded for this stay.
+                          </td>
+                        </tr>
+                      ) : (
+                        fnbLineItems.map((item) => (
+                          <tr key={item.id}>
+                            <td className="px-6 py-3.5">
+                              <div className="font-semibold text-ink">{item.name}</div>
+                              <div className="mt-0.5 text-xs text-muted">
+                                {formatDate(item.placedAt)}
+                                {item.customization ? ` · ${item.customization}` : " · Single serving"}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                              {item.quantity}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-right text-xs text-muted">
+                              {formatLkr(item.unitPrice)}
+                            </td>
+                            <td className="whitespace-nowrap px-6 py-3.5 text-right font-bold text-ink">
+                              {formatLkr(item.amount)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+
+                      {/* 5. Adjustments */}
+                      <GroupHeader icon={SlidersHorizontal} title="Adjustments" />
+                      {adjustmentRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-3 text-xs text-muted">
+                            No adjustments recorded for this stay.
+                          </td>
+                        </tr>
+                      ) : (
+                        adjustmentRows.map((adj) => (
+                          <tr key={adj.id}>
+                            <td className="px-6 py-3.5">
+                              <div className="font-semibold text-ink">{adj.description}</div>
+                              <div className="mt-0.5 text-xs text-muted">
+                                {formatDate(adj.createdAt)} · {adj.reason || "Signed correction"}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right text-xs text-muted">—</td>
+                            <td className="px-4 py-3.5 text-right text-xs text-muted">—</td>
+                            <td
+                              className={`whitespace-nowrap px-6 py-3.5 text-right font-bold ${
+                                Number(adj.amount) < 0 ? "text-emerald-700" : "text-ink"
                               }`}
                             >
-                              Rs. {Number(adj.amount).toLocaleString()}
-                            </span>
-                          </div>
+                              {Number(adj.amount) < 0 ? "− " : "+ "}
+                              {formatLkr(Math.abs(Number(adj.amount)))}
+                            </td>
+                          </tr>
                         ))
                       )}
-                    </div>
-                  </Card>
-
-                  {/* Payments */}
-                  <Card className="overflow-hidden">
-                    <div className="bg-surface px-4 py-2.5 border-b border-line flex items-center justify-between text-xs font-bold text-ink">
-                      <span>Payments Received ({activeBill.payments?.length || 0})</span>
-                      <span className="text-emerald-700 font-bold">
-                        Rs. {Number(activeBill.financials?.totalPaid || 0).toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="p-3 text-xs space-y-2">
-                      {!activeBill.payments?.length ? (
-                        <p className="text-muted text-center py-2">No payments received yet.</p>
-                      ) : (
-                        activeBill.payments.map((p) => (
-                          <div key={p.id} className="flex justify-between items-center py-1">
-                            <div>
-                              <span className="font-medium text-slate-900">
-                                {p.method} {p.isAdvance ? "(Advance Deposit)" : ""}
-                              </span>
-                              <div className="text-[11px] text-muted">
-                                {new Date(p.paidAt).toLocaleDateString()} {p.note ? `• ${p.note}` : ""}
-                              </div>
-                            </div>
-                            <span className="font-bold text-emerald-700">
-                              Rs. {Number(p.amount).toLocaleString()}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </Card>
+                    </tbody>
+                  </table>
                 </div>
 
-                {/* Final Bill Calculation Card */}
-                <Card className="p-5 bg-gradient-to-br from-white to-amber-50/30 border-accent/30 space-y-3">
-                  <h3 className="font-extrabold text-sm text-ink border-b border-line pb-2">
-                    Running Financial Summary
-                  </h3>
-                  <div className="space-y-1.5 text-xs">
-                    <div className="flex justify-between text-slate-600">
-                      <span>Gross Charges (Accommodation + Services + Adjustments):</span>
-                      <span>Rs. {Number(activeBill.financials?.grossCharges || 0).toLocaleString()}</span>
+                <div className="flex items-center gap-2 border-t border-line bg-surface/60 px-6 py-3 text-xs text-muted">
+                  <Info size={15} className="shrink-0 text-brand" />
+                  <span>
+                    Signed adjustments are included in subtotal. Discounts are deducted in the bill summary.
+                  </span>
+                </div>
+              </section>
+
+              {/* Payments Card */}
+              <section className="overflow-hidden rounded-2xl border border-line bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-5">
+                  <div>
+                    <h2 className="text-xl font-extrabold text-ink">Payments</h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      External payments received at reception
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPdf(true)}
+                    disabled={downloadingPdf}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-muted hover:bg-surface hover:text-ink disabled:opacity-50"
+                  >
+                    <Download size={12} />
+                    Download PDF
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-xs font-semibold text-muted">
+                        <th className="px-6 py-3">Date</th>
+                        <th className="px-4 py-3">Method / reception record</th>
+                        <th className="px-4 py-3">Recorded by</th>
+                        <th className="px-6 py-3 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {payments.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-6 text-center text-xs text-muted">
+                            No payments recorded yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        payments.map((p) => (
+                          <tr key={p.id}>
+                            <td className="whitespace-nowrap px-6 py-3.5 text-xs text-muted">
+                              {formatDate(p.paidAt)}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="font-semibold text-ink">{methodLabel(p.method)}</div>
+                              <div className="mt-0.5 text-xs text-muted">
+                                {p.isAdvance ? "Advance deposit" : "Reception receipt"}
+                                {p.note ? ` · ${p.note}` : ""}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted">
+                              {p.recordedBy || "Staff"}
+                            </td>
+                            <td className="whitespace-nowrap px-6 py-3.5 text-right font-bold text-ink">
+                              {formatLkr(p.amount)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center gap-2 border-t border-line bg-surface/60 px-6 py-3 text-xs text-muted">
+                  <Info size={15} className="shrink-0 text-brand" />
+                  <span>
+                    These records contribute to Paid. Recording a payment does not charge a card or initiate a transfer.
+                  </span>
+                </div>
+              </section>
+            </div>
+
+            {/* RIGHT COLUMN: Bill Summary + Inline Record Payment */}
+            <div className="space-y-6 lg:col-span-4">
+              {/* Bill Summary Card */}
+              <section className="rounded-2xl border border-line bg-white p-6">
+                <h2 className="text-xl font-extrabold text-ink">Bill summary</h2>
+
+                <div className="mt-4 space-y-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted">Subtotal</span>
+                    <span className="font-semibold text-ink">{formatLkr(subtotalBeforeDiscounts)}</span>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-muted">Taxes / service charge</div>
+                      <div className="text-[11px] text-muted">(if applicable)</div>
                     </div>
-                    {activeBill.financials?.serviceChargePercent > 0 && (
-                      <div className="flex justify-between text-slate-600">
-                        <span>Service Charge ({activeBill.financials.serviceChargePercent}%):</span>
-                        <span>Rs. {Number(activeBill.financials.serviceChargeAmount || 0).toLocaleString()}</span>
-                      </div>
-                    )}
-                    {activeBill.financials?.taxPercent > 0 && (
-                      <div className="flex justify-between text-slate-600">
-                        <span>Tax ({activeBill.financials.taxPercent}%):</span>
-                        <span>Rs. {Number(activeBill.financials.taxAmount || 0).toLocaleString()}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between font-bold text-slate-900 pt-2 border-t border-line text-sm">
-                      <span>Net Total Payable:</span>
-                      <span>Rs. {Number(activeBill.financials?.grandTotal || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-700 font-medium">
-                      <span>Total Payments Applied:</span>
-                      <span>- Rs. {Number(activeBill.financials?.totalPaid || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2 border-t-2 border-ink font-extrabold text-base text-ink">
-                      <span>Outstanding Balance Due:</span>
-                      <span className="text-xl text-amber-700">
-                        Rs. {Number(activeBill.financials?.balanceDue || 0).toLocaleString()}
-                      </span>
+                    <span className="font-semibold text-ink">{formatLkr(taxesAndService)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted">Discounts</span>
+                    <span className="font-semibold text-ink">
+                      {discountsTotal > 0 ? `− ${formatLkr(discountsTotal)}` : formatLkr(0)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+                    <span className="text-base font-bold text-ink">Total</span>
+                    <span className="text-base font-extrabold text-brand">
+                      {formatLkr(fin?.grandTotal)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted">Paid</span>
+                    <span className="font-semibold text-ink">{formatLkr(fin?.totalPaid)}</span>
+                  </div>
+                </div>
+
+                {/* Highlighted Outstanding Box */}
+                <div className="mt-4 rounded-xl bg-brand p-4 text-white">
+                  <div className="text-xs font-medium text-white/80">Outstanding</div>
+                  <div className="mt-1 text-2xl font-extrabold tracking-tight">
+                    {formatLkr(fin?.balanceDue)}
+                  </div>
+                </div>
+
+                <p className="mt-3 text-[11px] leading-relaxed text-muted">
+                  Subtotal includes signed adjustments. Total = subtotal + applicable charges − discounts. Outstanding = total − paid.
+                </p>
+              </section>
+
+              {/* Inline Record Payment Card */}
+              <section className="rounded-2xl border border-line bg-white p-6">
+                <h2 className="text-xl font-extrabold text-ink">Record payment</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  Log a payment already received at reception for{" "}
+                  <span className="font-semibold text-ink">{reservation?.guest?.fullName || "Guest"}</span>{" "}
+                  · <span className="font-mono font-semibold text-ink">{reservation?.reference}</span>.
+                </p>
+
+                <form onSubmit={handlePostPayment} className="mt-4 space-y-4">
+                  <div>
+                    <label htmlFor="pay-amount" className="mb-1.5 block text-xs font-semibold text-ink">
+                      Amount received (LKR)
+                    </label>
+                    <input
+                      id="pay-amount"
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      required
+                      disabled={isFinalized}
+                      placeholder={
+                        fin?.balanceDue > 0 ? String(fin.balanceDue) : "LKR amount"
+                      }
+                      value={payAmount}
+                      onChange={(e) => setPayAmount(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 text-xs font-semibold text-ink">Method</div>
+                    <div className="space-y-2">
+                      {PAYMENT_METHODS.map((opt) => {
+                        const active = payMethod === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            disabled={isFinalized}
+                            onClick={() => setPayMethod(opt.value)}
+                            className={`flex h-11 w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                              active
+                                ? "border-brand bg-brand-soft/60 font-bold text-ink"
+                                : "border-line bg-white font-medium text-ink hover:bg-surface"
+                            }`}
+                          >
+                            <span
+                              className={`grid size-4 place-items-center rounded-full border ${
+                                active ? "border-brand" : "border-muted/50"
+                              }`}
+                            >
+                              {active && <span className="size-2 rounded-full bg-brand" />}
+                            </span>
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                </Card>
+
+                  <div>
+                    <label htmlFor="pay-date" className="mb-1.5 block text-xs font-semibold text-ink">
+                      Payment date
+                    </label>
+                    <input
+                      id="pay-date"
+                      type="date"
+                      disabled={isFinalized}
+                      value={payDate}
+                      onChange={(e) => setPayDate(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-surface"
+                    />
+                  </div>
+
+                  <p className="text-[11px] leading-relaxed text-muted">
+                    Cash received, card paid on the reception terminal, or bank transfer confirmed externally. This form records only.
+                  </p>
+
+                  <button
+                    type="submit"
+                    disabled={isFinalized || isPending}
+                    className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-sm font-bold text-ink transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isPending ? <Loader2 size={15} className="animate-spin" /> : <Check size={16} />}
+                    {isFinalized ? "Bill finalized" : "Record payment"}
+                  </button>
+                </form>
+              </section>
+
+              <div className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted">
+                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-brand" />
+                <span>
+                  Before check-out, verify all charges and confirm that the outstanding balance has been settled.
+                </span>
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
 
-      {/* Charge Posting Drawer */}
+      {/* Post Charge Drawer */}
       <Drawer
         open={chargeDrawerOpen}
         onClose={() => setChargeDrawerOpen(false)}
-        title="Post Service Charge"
+        title="Post service charge"
         footer={
           <div className="flex w-full gap-2">
             <Button variant="outline" className="flex-1" onClick={() => setChargeDrawerOpen(false)}>
               Cancel
             </Button>
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={handlePostCharge}
-              disabled={isPending}
-            >
-              Post Charge
+            <Button variant="primary" className="flex-1" onClick={handlePostCharge} disabled={isPending}>
+              Post charge
             </Button>
           </div>
         }
       >
         <form onSubmit={handlePostCharge} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-ink mb-1">Charge Type</label>
+            <label className="mb-1 block text-xs font-bold text-ink">Charge type</label>
             <select
               value={chargeType}
               onChange={(e) => setChargeType(e.target.value)}
-              className="w-full rounded-xl border border-line p-2 text-xs bg-white"
+              className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand"
             >
-              <option value="BAR">Bar Order</option>
-              <option value="ACTIVITY">Activity / Safari Booking</option>
-              <option value="ADJUSTMENT">Bill Adjustment (Surcharge / Discount)</option>
+              <option value="BAR">Bar order</option>
+              <option value="ACTIVITY">Activity / safari booking</option>
+              <option value="ADJUSTMENT">Bill adjustment (surcharge / discount)</option>
             </select>
           </div>
 
           {chargeType === "BAR" && (
             <>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Select Bar Item</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Select bar item</label>
                 <select
                   value={selectedBarItem}
                   onChange={(e) => setSelectedBarItem(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs bg-white"
+                  className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand"
                 >
-                  {barItems.length === 0 && (
-                    <option value="">No active bar items loaded</option>
-                  )}
+                  {barItems.length === 0 && <option value="">No active bar items loaded</option>}
                   {barItems.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name} - Rs. {Number(item.unitPrice).toLocaleString()}
+                      {item.name} - {formatLkr(item.unitPrice)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Quantity</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Quantity</label>
                 <input
                   type="number"
                   min="1"
                   value={barQuantity}
                   onChange={(e) => setBarQuantity(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
+                  className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand"
                   required
                 />
               </div>
@@ -908,40 +1295,38 @@ export default function BillingPage() {
           {chargeType === "ACTIVITY" && (
             <>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Select Activity</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Select activity</label>
                 <select
                   value={selectedActivity}
                   onChange={(e) => setSelectedActivity(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs bg-white"
+                  className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand"
                 >
-                  {activities.length === 0 && (
-                    <option value="">No activities loaded</option>
-                  )}
+                  {activities.length === 0 && <option value="">No activities loaded</option>}
                   {activities.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name} - Rs. {Number(a.unitPrice || a.pricePerPerson).toLocaleString()} per person
+                      {a.name} - {formatLkr(a.unitPrice || a.pricePerPerson)} / person
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Participants</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Participants</label>
                 <input
                   type="number"
                   min="1"
                   value={activityParticipants}
                   onChange={(e) => setActivityParticipants(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
+                  className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Scheduled Date & Time</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Scheduled date &amp; time</label>
                 <input
                   type="datetime-local"
                   value={activityScheduledAt}
                   onChange={(e) => setActivityScheduledAt(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
+                  className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand"
                   required
                 />
               </div>
@@ -951,19 +1336,19 @@ export default function BillingPage() {
           {chargeType === "ADJUSTMENT" && (
             <>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Description</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Description</label>
                 <input
                   type="text"
-                  placeholder="e.g. Late Checkout Fee or Courtesy Discount"
+                  placeholder="e.g. Late checkout fee or courtesy discount"
                   value={adjustmentDesc}
                   onChange={(e) => setAdjustmentDesc(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
+                  className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
-                  Amount (Rs.) <span className="text-muted font-normal">(negative for discount)</span>
+                <label className="mb-1 block text-xs font-bold text-ink">
+                  Amount (LKR) <span className="font-normal text-muted">(negative for discount)</span>
                 </label>
                 <input
                   type="number"
@@ -971,141 +1356,71 @@ export default function BillingPage() {
                   placeholder="e.g. 2500 or -1500"
                   value={adjustmentAmount}
                   onChange={(e) => setAdjustmentAmount(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
+                  className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">Reason / Notes</label>
+                <label className="mb-1 block text-xs font-bold text-ink">Reason / notes</label>
                 <textarea
                   placeholder="Explanation for the adjustment..."
                   value={adjustmentReason}
                   onChange={(e) => setAdjustmentReason(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
+                  className="w-full rounded-xl border border-line p-3 text-sm outline-none focus:border-brand"
                   rows={3}
                 />
               </div>
             </>
           )}
-
-          <div className="rounded-xl bg-amber-50 p-3 text-[11px] text-amber-900 border border-amber-200">
-            <strong>Duplicate Prevention:</strong> The charge-posting service automatically verifies that identical
-            orders are not posted repeatedly.
-          </div>
         </form>
       </Drawer>
 
-      {/* Payment Recording Modal */}
-      {paymentModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <Card className="w-full max-w-md p-6 space-y-4">
-            <h2 className="text-lg font-bold text-ink">Record Payment</h2>
-            <form onSubmit={handlePostPayment} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-ink mb-1">Amount (Rs.)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="1"
-                  value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-ink mb-1">Payment Method</label>
-                <select
-                  value={payMethod}
-                  onChange={(e) => setPayMethod(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs bg-white"
-                >
-                  <option value="CASH">Cash</option>
-                  <option value="CARD">Credit / Debit Card</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
-                </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="advancePay"
-                  checked={payAdvance}
-                  onChange={(e) => setPayAdvance(e.target.checked)}
-                  className="size-4"
-                />
-                <label htmlFor="advancePay" className="text-xs text-ink font-medium">
-                  Advance / Security Deposit
-                </label>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-ink mb-1">Notes / Transaction Reference</label>
-                <input
-                  type="text"
-                  placeholder="Optional receipt or card auth code"
-                  value={payNote}
-                  onChange={(e) => setPayNote(e.target.value)}
-                  className="w-full rounded-xl border border-line p-2 text-xs"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-line">
-                <Button variant="outline" onClick={() => setPaymentModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button variant="primary" type="submit" disabled={isPending}>
-                  Record Payment
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
-      )}
-
-      {/* Checkout & Invoicing Modal */}
+      {/* Checkout & Finalize Invoice Modal */}
       {checkoutModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <Card className="w-full max-w-md p-6 space-y-4">
-            <h2 className="text-lg font-bold text-ink">Finalize Bill & Check Out</h2>
-            <p className="text-xs text-muted">
-              Issuing an invoice will snapshot all accommodation, activity, F&B, bar, and adjustment charges. No further
-              charges can be added once the bill is closed.
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-white p-6 shadow-2xl">
+            <h2 className="text-xl font-extrabold text-ink">Finalize bill &amp; check out</h2>
+            <p className="text-xs leading-relaxed text-muted">
+              Issuing an invoice snapshots all charges and payments, marks the reservation as checked out, and disables guest portal access.
             </p>
-            <div className="rounded-xl bg-surface p-3 text-xs space-y-1">
+            <div className="space-y-1.5 rounded-xl bg-surface p-3.5 text-sm">
               <div className="flex justify-between">
-                <span>Total Charges:</span>
-                <span className="font-bold">Rs. {Number(activeBill?.financials?.grandTotal || 0).toLocaleString()}</span>
+                <span className="text-muted">Total charges</span>
+                <span className="font-bold text-ink">{formatLkr(fin?.grandTotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span>Total Paid:</span>
-                <span className="font-bold text-emerald-700">
-                  Rs. {Number(activeBill?.financials?.totalPaid || 0).toLocaleString()}
-                </span>
+                <span className="text-muted">Paid</span>
+                <span className="font-bold text-emerald-700">{formatLkr(fin?.totalPaid)}</span>
               </div>
-              <div className="flex justify-between border-t border-line pt-1 font-extrabold text-ink">
-                <span>Balance Due:</span>
-                <span>Rs. {Number(activeBill?.financials?.balanceDue || 0).toLocaleString()}</span>
+              <div className="flex justify-between border-t border-line pt-2 font-extrabold text-ink">
+                <span>Outstanding</span>
+                <span className="text-brand">{formatLkr(fin?.balanceDue)}</span>
               </div>
             </div>
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-ink">
-                Custom Invoice Number <span className="text-muted font-normal">(optional, auto-generated if blank)</span>
+            <div>
+              <label htmlFor="custom-invoice-no" className="mb-1 block text-xs font-semibold text-ink">
+                Custom invoice number{" "}
+                <span className="font-normal text-muted">(optional, auto-generated if blank)</span>
               </label>
               <input
+                id="custom-invoice-no"
                 type="text"
                 placeholder="e.g. INV-RFH-2026-001"
                 value={customInvoiceNumber}
                 onChange={(e) => setCustomInvoiceNumber(e.target.value)}
-                className="w-full rounded-xl border border-line p-2 text-xs bg-white"
+                className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-line">
+            <div className="flex justify-end gap-2 border-t border-line pt-3">
               <Button variant="outline" onClick={() => setCheckoutModalOpen(false)}>
                 Cancel
               </Button>
               <Button variant="primary" onClick={handleCheckout} disabled={isPending}>
-                Confirm & Issue Invoice
+                {isPending && <Loader2 size={14} className="animate-spin" />}
+                Confirm check out
               </Button>
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </div>

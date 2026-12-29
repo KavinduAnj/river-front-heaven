@@ -145,21 +145,22 @@ export default function StaffShell({ children }) {
                                 {current ? current.label : ""}
                             </span>
                         </div>
-
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3">
                             <button
                                 aria-label="Notifications"
-                                className="text-muted"
+                                className="grid size-10 place-items-center rounded-xl border border-line bg-white text-muted transition hover:bg-surface hover:text-ink"
                             >
-                                <Bell size={20} />
+                                <Bell size={18} />
                             </button>
-
                             <Link
                                 href="/staff/reservations?new=1"
-                                className="flex items-center gap-2 rounded-xl bg-accent px-4 py-3 font-bold hover:bg-accent-dark"
+                                className={`flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition ${
+                                    pathname.startsWith("/staff/billing")
+                                        ? "border border-line bg-white text-ink hover:bg-surface"
+                                        : "bg-accent font-bold hover:bg-accent-dark"
+                                }`}
                             >
-                                <Plus size={18} />
-                                New reservation
+                                <Plus size={16} /> New reservation
                             </Link>
                         </div>
                     </header>
