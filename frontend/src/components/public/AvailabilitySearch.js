@@ -1,218 +1,584 @@
-
 "use client";
 
-import { useState } from "react";
-import { CalendarCheck } from "lucide-react";
-import { api } from "@/lib/api";
+import {
+    useEffect,
+    useState,
+    useSyncExternalStore,
+} from "react";
 
-export function AvailabilitySearch() {
+import {
+    ChevronLeft,
+    ChevronRight,
+    Check,
+    Phone,
+    Info,
+    CircleAlert,
+} from "lucide-react";
+
+import { api } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
+
+const DAYS = [
+    "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat",
+];
+
+function subscribe(callback) {
+    const timer = setInterval(callback, 60000);
+    return () => clearInterval(timer);
+}
+
+function getToday() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function getServerDate() {
+    return "";
+}
+
+function formatDate(value) {
+    if (!value) return "";
+
+    return new Date(`${value}T00:00:00Z`)
+        .toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            timeZone: "UTC",
+        });
+}
+
+function shiftMonth(month, step) {
+    const [year, number] = month.split("-").map(Number);
+
+    return new Date(
+        Date.UTC(year, number - 1 + step, 1)
+    ).toISOString().slice(0, 7);
+}
+
+function getCalendarDays(month) {
+    if (!month) return [];
+
+    const [year, number] = month.split("-").map(Number);
+
+    const firstDay = new Date(
+        Date.UTC(year, number - 1, 1)
+    ).getUTCDay();
+
+    const totalDays = new Date(
+        Date.UTC(year, number, 0)
+    ).getUTCDate();
+
+    return [
+        ...Array(firstDay).fill(null),
+
+        ...Array.from(
+            { length: totalDays },
+            (_, index) =>
+                `${month}-${String(index + 1).padStart(2, "0")}`
+        ),
+    ];
+}
+
+export function AvailabilitySearch({
+    selectedPackage,
+    previewPackageName,
+}) {
+    const today = useSyncExternalStore(
+        subscribe,
+        getToday,
+        getServerDate
+    );
+
+    const [monthOverride, setMonthOverride] = useState("");
     const [from, setFrom] = useState("");
     const [to, setTo] = useState("");
-    const [result, setResult] = useState(null);
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
+    const [calendars, setCalendars] = useState({});
+    const [check, setCheck] = useState(null);
+    const [rangeError, setRangeError] = useState("");
 
-    async function handleSearch(event) {
-        event.preventDefault();
+    const contact = useApi("/public/contact");
 
-        const today = new Date().toISOString().slice(0, 10);
+    const phone = contact.data?.phone;
+    const callHref = phone
+        ? `tel:${phone.replace(/[^\d+]/g, "")}`
+        : null;
 
-        setError("");
-        setResult(null);
+    const month = monthOverride || today.slice(0, 7);
 
-        if (!from || !to) {
-            setError("Please select both dates.");
+    const calendar = calendars[month];
+
+    const days = getCalendarDays(month);
+
+    const bookedNights = new Set(
+        Object.values(calendars).flatMap(
+            (item) => item.bookedNights ?? []
+        )
+    );
+
+    const monthName = month
+        ? new Date(`${month}-01T00:00:00Z`)
+            .toLocaleDateString("en-GB", {
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+            })
+        : "Calendar";
+
+    const nights =
+        from && to
+            ? Math.round(
+                (new Date(to) - new Date(from)) / 86400000
+            )
+            : 0;
+
+    const packageName =
+        selectedPackage?.name ??
+        previewPackageName ??
+        "No package selected";
+
+    const rangeKey = from && to ? `${from}/${to}` : "";
+
+    const result =
+        check?.key === rangeKey
+            ? check.data
+            : null;
+
+    const searchError =
+        check?.key === rangeKey
+            ? check.error
+            : "";
+
+    const checking = Boolean(
+        from && to && check?.key !== rangeKey
+    );
+
+    const quote = selectedPackage
+        ? result?.packages?.find(
+            (pkg) =>
+                String(pkg.id) === String(selectedPackage.id)
+        )
+        : null;
+
+    // Load booked nights for the displayed month.
+    useEffect(() => {
+        if (!month) return;
+
+        let cancelled = false;
+
+        api(`/public/calendar?month=${month}`)
+            .then((data) => {
+                if (!cancelled) {
+                    setCalendars((previous) => ({
+                        ...previous,
+                        [month]: {
+                            bookedNights:
+                                data.bookedNights ?? [],
+                        },
+                    }));
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setCalendars((previous) => ({
+                        ...previous,
+                        [month]: {
+                            bookedNights: [],
+                            error: true,
+                        },
+                    }));
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [month]);
+
+    // Confirm the selected date range with the backend.
+    useEffect(() => {
+        if (!from || !to) return;
+
+        let cancelled = false;
+        const key = `${from}/${to}`;
+
+        const params = new URLSearchParams({ from, to });
+
+        api(`/public/availability?${params}`)
+            .then((data) => {
+                if (!cancelled) {
+                    setCheck({
+                        key,
+                        data,
+                        error: "",
+                    });
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setCheck({
+                        key,
+                        data: null,
+                        error:
+                            "Live availability could not be confirmed. Please contact the hotel.",
+                    });
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [from, to]);
+
+    function selectDay(day) {
+        setRangeError("");
+
+        if (!from || to || day <= from) {
+            if (bookedNights.has(day)) return;
+
+            setCheck(null);
+            setFrom(day);
+            setTo("");
             return;
         }
 
-        if (from < today) {
-            setError("Check-in date cannot be in the past.");
-            return;
-        }
+        const hasBookedNight = [...bookedNights].some(
+            (night) => night >= from && night < day
+        );
 
-        if (to <= from) {
-            setError("Check-out must be after check-in.");
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            const params = new URLSearchParams({ from, to });
-
-            const data = await api(
-                `/public/availability?${params}`
+        if (hasBookedNight) {
+            setRangeError(
+                "Your selected range contains a booked night."
             );
-
-            setResult(data);
-        } catch (err) {
-            setError(
-                err.message || "Unable to check availability."
-            );
-        } finally {
-            setLoading(false);
+            return;
         }
+
+        setCheck(null);
+        setTo(day);
+    }
+
+    const available = result?.available === true;
+    const unavailable = result?.available === false;
+
+    let statusMessage =
+        "Select your arrival and departure dates.";
+
+    if (from && !to) {
+        statusMessage = "Select your departure date.";
+    }
+
+    if (checking) {
+        statusMessage = "Checking availability...";
+    }
+
+    if (available) {
+        statusMessage =
+            `Available ${formatDate(from)} – ${formatDate(to)}` +
+            ` · ${nights} ${nights === 1 ? "night" : "nights"}` +
+            (quote
+                ? ` · ${quote.name} · LKR ${Number(quote.total).toLocaleString()}`
+                : " · Package price not confirmed");
+    }
+
+    if (unavailable) {
+        statusMessage =
+            "The cabana is unavailable for your selected dates.";
+    }
+
+    if (searchError) {
+        statusMessage = searchError;
+    }
+
+    if (rangeError) {
+        statusMessage = rangeError;
     }
 
     return (
         <section
             id="availability"
-            className="scroll-mt-6 bg-brand-soft py-12"
+            className="scroll-mt-6 bg-surface py-16"
         >
-            <div className="mx-auto max-w-6xl px-6">
+            <div className="mx-auto max-w-5xl px-6">
 
-                <div className="mb-8 text-center">
+                {/* Section Heading */}
+                <div className="mb-8">
                     <p className="text-xs font-semibold tracking-widest text-brand">
-                        PLAN YOUR STAY
+                        PLAN YOUR ESCAPE
                     </p>
 
-                    <h2 className="mt-3 text-3xl font-extrabold">
-                        Check Availability
+                    <h2 className="mt-3 text-3xl font-bold text-ink">
+                        Check availability
                     </h2>
 
-                    <p className="mt-3 text-muted">
-                        Select your preferred dates to check
-                        cabana availability.
+                    <p className="mt-3 text-sm text-muted">
+                        Choose any free arrival and departure
+                        dates. Booked nights are unavailable.
                     </p>
                 </div>
 
-                <form
-                    onSubmit={handleSearch}
-                    className="grid gap-4 rounded-2xl border border-line bg-white p-6 md:grid-cols-3 md:items-end"
-                >
-                    <div>
-                        <label
-                            htmlFor="check-in"
-                            className="mb-2 block font-medium"
-                        >
-                            Check-in Date
-                        </label>
+                <div className="grid items-start gap-5 md:grid-cols-[2.4fr_1fr]">
 
-                        <input
-                            id="check-in"
-                            type="date"
-                            value={from}
-                            disabled={loading}
-                            required
-                            onChange={(e) => {
-                                setFrom(e.target.value);
-                                setResult(null);
-                                setError("");
-                            }}
-                            className="w-full rounded-xl border border-line px-4 py-3"
-                        />
+                    {/* Calendar */}
+                    <div className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+
+                        {/* Month Navigation */}
+                        <div className="mb-6 flex items-center justify-between gap-2">
+
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    aria-label="Previous month"
+                                    disabled={
+                                        !month ||
+                                        month <= today.slice(0, 7)
+                                    }
+                                    onClick={() =>
+                                        setMonthOverride(
+                                            shiftMonth(month, -1)
+                                        )
+                                    }
+                                    className="grid size-9 place-items-center rounded-full border border-line text-brand hover:bg-brand-soft disabled:opacity-40"
+                                >
+                                    <ChevronLeft size={18} />
+                                </button>
+
+                                <h3 className="text-lg font-bold text-ink">
+                                    {monthName}
+                                </h3>
+                            </div>
+
+                            <button
+                                type="button"
+                                aria-label="Next month"
+                                disabled={!month}
+                                onClick={() =>
+                                    setMonthOverride(
+                                        shiftMonth(month, 1)
+                                    )
+                                }
+                                className="grid size-9 place-items-center rounded-full border border-line text-brand hover:bg-brand-soft disabled:opacity-40"
+                            >
+                                <ChevronRight size={18} />
+                            </button>
+
+                        </div>
+
+                        {/* Weekdays */}
+                        <div className="mb-3 grid grid-cols-7 gap-1">
+                            {DAYS.map((day) => (
+                                <div
+                                    key={day}
+                                    className="py-2 text-center text-xs font-medium text-muted"
+                                >
+                                    {day}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Calendar Days */}
+                        <div className="grid grid-cols-7 gap-1">
+                            {days.map((day, index) => {
+                                if (!day) {
+                                    return (
+                                        <div
+                                            key={`empty-${index}`}
+                                            className="h-11 sm:h-14"
+                                        />
+                                    );
+                                }
+
+                                const isBooked =
+                                    bookedNights.has(day);
+
+                                const isPast = day < today;
+
+                                const canCheckout =
+                                    from && !to && day > from;
+
+                                const disabled =
+                                    isPast ||
+                                    (isBooked && !canCheckout);
+
+                                const isEndpoint =
+                                    day === from || day === to;
+
+                                const isBetween =
+                                    from &&
+                                    to &&
+                                    day > from &&
+                                    day < to;
+
+                                return (
+                                    <button
+                                        key={day}
+                                        type="button"
+                                        disabled={disabled}
+                                        aria-label={
+                                            `${formatDate(day)}` +
+                                            (isBooked
+                                                ? ", booked night"
+                                                : "")
+                                        }
+                                        aria-pressed={
+                                            Boolean(
+                                                isEndpoint ||
+                                                isBetween
+                                            )
+                                        }
+                                        onClick={() =>
+                                            selectDay(day)
+                                        }
+                                        className={`h-11 rounded-lg text-sm font-medium transition sm:h-14 ${
+                                            isEndpoint
+                                                ? "bg-brand font-bold text-white"
+                                                : isBetween
+                                                    ? "bg-brand-soft text-brand"
+                                                    : disabled
+                                                        ? "cursor-not-allowed text-gray-300 line-through"
+                                                        : isBooked
+                                                            ? "text-gray-400 line-through"
+                                                            : "text-ink hover:bg-brand-soft"
+                                        }`}
+                                    >
+                                        {Number(
+                                            day.slice(-2)
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {(!calendar || calendar.error) && (
+                            <p
+                                role="status"
+                                className="mt-4 text-xs text-muted"
+                            >
+                                {calendar?.error
+                                    ? "Calendar preview only. Live booked dates could not be loaded."
+                                    : "Loading booked dates..."}
+                            </p>
+                        )}
                     </div>
 
-                    <div>
-                        <label
-                            htmlFor="check-out"
-                            className="mb-2 block font-medium"
-                        >
-                            Check-out Date
-                        </label>
+                    {/* Selection Summary */}
+                    <aside className="rounded-xl bg-brand p-6 text-white">
 
-                        <input
-                            id="check-out"
-                            type="date"
-                            min={from || undefined}
-                            value={to}
-                            disabled={loading}
-                            required
-                            onChange={(e) => {
-                                setTo(e.target.value);
-                                setResult(null);
-                                setError("");
-                            }}
-                            className="w-full rounded-xl border border-line px-4 py-3"
-                        />
-                    </div>
+                        <p className="text-xs font-semibold tracking-widest text-white/65">
+                            YOUR SELECTION
+                        </p>
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3 font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                    >
-                        <CalendarCheck size={20} />
-
-                        {loading
-                            ? "Checking..."
-                            : "Check Availability"}
-                    </button>
-                </form>
-
-                {error && (
-                    <div
-                        role="alert"
-                        className="mt-5 rounded-xl bg-red-100 p-4 text-red-700"
-                    >
-                        {error}
-                    </div>
-                )}
-
-                {result && (
-                    <div
-                        aria-live="polite"
-                        className="mt-6 rounded-2xl border border-line bg-white p-6"
-                    >
-                        <h3
-                            className={`text-xl font-bold ${
-                                result.available
-                                    ? "text-green-700"
-                                    : "text-red-700"
-                            }`}
-                        >
-                            {result.available
-                                ? "Cabana is available!"
-                                : "Cabana is unavailable"}
+                        <h3 className="mt-3 text-lg font-bold">
+                            {from && to
+                                ? `${formatDate(from)} – ${formatDate(to)}`
+                                : from
+                                    ? `${formatDate(from)} – ...`
+                                    : "Select your dates"}
                         </h3>
 
-                        <p className="mt-2 text-muted">
-                            Number of nights: {result.nights}
+                        <p className="mt-2 text-sm text-white/75">
+                            {nights}{" "}
+                            {nights === 1 ? "night" : "nights"}
+                            {" · "}
+                            {packageName}
                         </p>
 
-                        {result.available && (
-                            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                                {result.packages.map((pkg) => (
-                                    <div
-                                        key={pkg.id}
-                                        className="rounded-xl border border-line p-5"
-                                    >
-                                        <h4 className="text-lg font-bold">
-                                            {pkg.name}
-                                        </h4>
-
-                                        <p className="mt-2 text-muted">
-                                            LKR{" "}
-                                            {Number(
-                                                pkg.pricePerNight
-                                            ).toLocaleString()}{" "}
-                                            / night
-                                        </p>
-
-                                        <p className="mt-3 text-xl font-bold text-brand">
-                                            Total: LKR{" "}
-                                            {Number(
-                                                pkg.total
-                                            ).toLocaleString()}
-                                        </p>
-                                    </div>
-                                ))}
-                            </div>
+                        {quote && (
+                            <p className="mt-4 text-xl font-bold">
+                                LKR{" "}
+                                {Number(
+                                    quote.total
+                                ).toLocaleString()}
+                            </p>
                         )}
 
-                        {result.available &&
-                            result.packages.length === 0 && (
-                                <p className="mt-4 text-muted">
-                                    No active stay packages.
-                                    Please contact the hotel.
-                                </p>
-                            )}
+                        <div className="my-6 border-t border-white/20" />
 
-                        <p className="mt-5 text-sm text-muted">
-                            {result.notice}
+                        <h4 className="text-sm font-semibold">
+                            Calendar guide
+                        </h4>
+
+                        <div className="mt-4 space-y-4 text-xs text-white/80">
+
+                            <div className="flex items-center gap-3">
+                                <span className="size-4 rounded-md bg-white" />
+                                Free to select
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                <span className="size-4 rounded-md bg-brand-soft" />
+                                Your chosen range
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                <span className="size-4 rounded-md bg-gray-300" />
+                                Booked – unavailable
+                            </div>
+
+                        </div>
+
+                        <p className="mt-6 text-xs leading-relaxed text-white/65">
+                            Rates are shown for your selected
+                            package. Final confirmation is by phone.
                         </p>
+
+                    </aside>
+                </div>
+
+                {/* Availability Result */}
+                <div
+                    aria-live="polite"
+                    className={`mt-8 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                        unavailable || rangeError
+                            ? "border-red-200 bg-red-50 text-red-800"
+                            : available
+                                ? "border-green-200 bg-green-50 text-green-800"
+                                : "border-line bg-white text-brand"
+                    }`}
+                >
+                    <div className="flex items-center gap-3">
+
+                        <span
+                            className={`grid size-10 shrink-0 place-items-center rounded-full ${
+                                available
+                                    ? "bg-green-800 text-white"
+                                    : "bg-brand-soft text-brand"
+                            }`}
+                        >
+                            {available ? (
+                                <Check size={20} />
+                            ) : unavailable || rangeError ? (
+                                <CircleAlert size={20} />
+                            ) : (
+                                <Info size={20} />
+                            )}
+                        </span>
+
+                        <p className="text-sm font-medium">
+                            {statusMessage}
+                        </p>
+
                     </div>
-                )}
+
+                    {callHref ? (
+                        <a
+                            href={callHref}
+                            className="flex shrink-0 items-center justify-center gap-2 rounded-xl border border-brand bg-white px-5 py-3 text-sm font-semibold text-brand hover:bg-brand-soft"
+                        >
+                            <Phone size={16} />
+                            Call to book
+                        </a>
+                    ) : (
+                        <button
+                            type="button"
+                            disabled
+                            title="Hotel phone number unavailable"
+                            className="flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 py-3 text-sm font-semibold text-muted opacity-60"
+                        >
+                            <Phone size={16} />
+                            Call to book
+                        </button>
+                    )}
+
+                </div>
+
             </div>
         </section>
     );

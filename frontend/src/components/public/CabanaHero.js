@@ -1,59 +1,220 @@
 "use client";
-import { useState } from "react";
-import { ChevronLeft, ChevronRight, Images, CalendarCheck } from "lucide-react";
 
-// The big photo, the cabana's name and description, its facilities and the "Check availability" button.
-// cabana is null until the API answers.
-export function CabanaHero({ cabana }) {
-    const photos = cabana?.photoUrls ?? [];
+import { useState } from "react";
+
+import {
+    ChevronLeft,
+    ChevronRight,
+    Images,
+    CalendarCheck,
+    Snowflake,
+    ShowerHead,
+    Waves,
+    Wifi,
+    Check,
+} from "lucide-react";
+
+function getFacilityIcon(facility) {
+    const name = facility.toLowerCase();
+
+    if (name === "ac" || name.includes("air condition")) {
+        return Snowflake;
+    }
+
+    if (name.includes("water")) {
+        return ShowerHead;
+    }
+
+    if (name.includes("river")) {
+        return Waves;
+    }
+
+    if (name.includes("wi-fi") || name.includes("wifi")) {
+        return Wifi;
+    }
+
+    return Check;
+}
+
+export function CabanaHero({ cabana, error }) {
     const [current, setCurrent] = useState(0);
-    const go = (step) => setCurrent((current + step + photos.length) % photos.length);
+    const [failedSrc, setFailedSrc] = useState(null);
+
+    const apiPhotos = cabana?.photoUrls ?? [];
+    const previewPhoto = apiPhotos.length === 0;
+
+    const photos = previewPhoto
+        ? ["/images/cabana-preview.jpg"]
+        : apiPhotos;
+
+    const index = current % photos.length;
+    const photo = photos[index];
+
+    const name = cabana?.name ?? "The River Cabana";
+
+    const description =
+        cabana?.description ??
+        "Wake to birdsong and the quiet current. Our only cabana pairs complete privacy with a shaded veranda, generous interiors, and an unhurried view of the river.";
+
+    const facilities = cabana
+        ? cabana.facilities ?? []
+        : ["AC", "Hot water", "River view", "Wi-Fi"];
+
+    function go(step) {
+        setCurrent(
+            (previous) =>
+                (previous + step + photos.length) %
+                photos.length
+        );
+    }
 
     return (
-        <section>
-            <div className="mx-auto max-w-6xl px-6 pt-6">
-                <div className="relative h-[420px] overflow-hidden rounded-2xl bg-brand-soft">
-                    {photos.length === 0 ? (
-                        <div className="grid size-full place-items-center text-muted">Photos coming soon</div>
+        <section className="bg-surface">
+
+            {/* Photo Gallery */}
+            <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-brand-soft shadow-lg sm:aspect-[2.38/1]">
+
+                    {failedSrc === photo ? (
+                        <div className="grid size-full place-items-center text-muted">
+                            Photo currently unavailable
+                        </div>
                     ) : (
-                        // A plain <img> because the photos are links to any website (next/image needs each site listed)
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={photos[current]} alt={cabana.name} className="size-full object-cover" />
+                        <img
+                            src={photo}
+                            alt={
+                                previewPhoto
+                                    ? "Cabana design preview"
+                                    : name
+                            }
+                            onError={() => setFailedSrc(photo)}
+                            className="size-full object-cover"
+                        />
                     )}
 
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+
+                    {/* Photo Counter */}
+                    <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-brand-dark/90 px-3 py-2 text-xs font-semibold text-white">
+                        <Images size={15} />
+
+                        {previewPhoto
+                            ? "Design preview"
+                            : `${index + 1}/${photos.length}`}
+                    </div>
+
+                    {/* Photo Caption */}
+                    <div className="absolute bottom-5 left-5 text-white">
+                        <p className="text-sm font-medium">
+                            {previewPhoto
+                                ? "Cabana design preview"
+                                : name}
+                        </p>
+
+                        <div className="mt-2 flex gap-1.5">
+                            {photos.map((_, photoIndex) => (
+                                <button
+                                    key={photoIndex}
+                                    type="button"
+                                    onClick={() =>
+                                        setCurrent(photoIndex)
+                                    }
+                                    aria-label={`View photo ${photoIndex + 1}`}
+                                    aria-pressed={
+                                        index === photoIndex
+                                    }
+                                    className={`h-1.5 rounded-full transition-all ${
+                                        index === photoIndex
+                                            ? "w-7 bg-white"
+                                            : "w-2 bg-white/50"
+                                    }`}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Gallery Navigation */}
                     {photos.length > 1 && (
-                        <>
-                            <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-1 text-sm text-white">
-                                <Images size={14} /> {current + 1}/{photos.length}
-                            </span>
-                            <div className="absolute bottom-4 right-4 flex gap-2">
-                                <button onClick={() => go(-1)} aria-label="Previous photo" className="grid size-10 place-items-center rounded-full bg-white/90 hover:bg-white">
-                                    <ChevronLeft size={20} />
-                                </button>
-                                <button onClick={() => go(1)} aria-label="Next photo" className="grid size-10 place-items-center rounded-full bg-white/90 hover:bg-white">
-                                    <ChevronRight size={20} />
-                                </button>
-                            </div>
-                        </>
+                        <div className="absolute bottom-5 right-5 flex gap-3">
+                            <button
+                                type="button"
+                                onClick={() => go(-1)}
+                                aria-label="Previous photo"
+                                className="grid size-10 place-items-center rounded-full bg-white text-brand transition hover:bg-brand-soft"
+                            >
+                                <ChevronLeft size={20} />
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => go(1)}
+                                aria-label="Next photo"
+                                className="grid size-10 place-items-center rounded-full bg-white text-brand transition hover:bg-brand-soft"
+                            >
+                                <ChevronRight size={20} />
+                            </button>
+                        </div>
                     )}
                 </div>
             </div>
 
-            <div className="mx-auto grid max-w-6xl gap-8 px-6 py-10 md:grid-cols-[1fr_auto] md:items-end">
+            {/* Cabana Details */}
+            <div className="mx-auto grid max-w-5xl gap-8 px-6 py-12 md:grid-cols-[1.5fr_1fr] md:items-center">
+
                 <div>
-                    <p className="text-xs font-semibold tracking-widest text-brand">ONE PRIVATE CABANA · RIVERSIDE SRI LANKA</p>
-                    <h1 className="mt-3 min-h-14 text-5xl font-extrabold">{cabana?.name}</h1>
-                    <p className="mt-4 max-w-xl text-muted">{cabana?.description}</p>
+                    <p className="text-xs font-semibold tracking-widest text-brand">
+                        ONE PRIVATE CABANA · RIVERSIDE SRI LANKA
+                    </p>
+
+                    <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">
+                        {name}
+                    </h1>
+
+                    <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">
+                        {description}
+                    </p>
+
+                    {!cabana && (
+                        <p className="mt-3 text-xs text-muted">
+                            {error
+                                ? "Design preview. Live cabana details are currently unavailable."
+                                : "Loading cabana details..."}
+                        </p>
+                    )}
                 </div>
 
-                <div className="flex flex-col items-start gap-4 md:items-end">
-                    <div className="flex flex-wrap gap-2 md:justify-end">
-                        {(cabana?.facilities ?? []).map((f) => (
-                            <span key={f} className="rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium">{f}</span>
-                        ))}
+                <div className="flex flex-col items-start gap-5">
+
+                    {/* Facilities */}
+                    <div className="flex max-w-sm flex-wrap gap-2">
+                        {facilities.map((facility) => {
+                            const Icon =
+                                getFacilityIcon(facility);
+
+                            return (
+                                <span
+                                    key={facility}
+                                    className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2 text-xs font-medium text-ink"
+                                >
+                                    <Icon
+                                        size={15}
+                                        className="text-brand"
+                                    />
+
+                                    {facility}
+                                </span>
+                            );
+                        })}
                     </div>
-                    <a href="#availability" className="flex items-center gap-2 rounded-xl bg-accent px-5 py-3 font-bold hover:bg-accent-dark">
-                        <CalendarCheck size={18} /> Check availability
+
+                    {/* Check Availability */}
+                    <a
+                        href="#availability"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-ink transition hover:bg-accent-dark sm:w-auto"
+                    >
+                        <CalendarCheck size={18} />
+                        Check availability
                     </a>
                 </div>
             </div>
