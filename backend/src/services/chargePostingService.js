@@ -805,6 +805,7 @@ async function getGuestBill(reservationIdentifier, _options = {}, db = prisma) {
       }),
       db.payment.findMany({
         where: { reservationId: resId },
+        include: { recordedBy: { select: { id: true, fullName: true } } },
         orderBy: { paidAt: "asc" },
       }),
       db.setting.findMany({
@@ -977,6 +978,7 @@ async function getGuestBill(reservationIdentifier, _options = {}, db = prisma) {
       isAdvance: p.isAdvance,
       paidAt: p.paidAt,
       note: p.note,
+      recordedBy: p.recordedBy?.fullName || null,
     });
   }
 
@@ -1011,6 +1013,8 @@ async function getGuestBill(reservationIdentifier, _options = {}, db = prisma) {
       checkInDate: reservation.checkInDate,
       checkOutDate: reservation.checkOutDate,
       nights,
+      adults: reservation.adults ?? null,
+      children: reservation.children ?? 0,
       cabana: reservation.cabana ? { id: reservation.cabana.id, name: reservation.cabana.name } : null,
       package: reservation.package ? { id: reservation.package.id, name: reservation.package.name } : null,
       guest: reservation.guest
