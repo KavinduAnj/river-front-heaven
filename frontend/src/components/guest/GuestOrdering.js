@@ -8,17 +8,11 @@ import {
     useState,
 } from "react";
 
-import {
-    UtensilsCrossed,
-    ShoppingCart,
-    ClipboardList,
-    CheckCircle2,
-} from "lucide-react";
-
 import { guestApi } from "@/lib/api";
 import { GuestMenu } from "./GuestMenu";
 import { OrderCart } from "./OrderCart";
 import { OrderTracking } from "./OrderTracking";
+import { CheckCircle2 } from "lucide-react";
 
 export function GuestOrdering({
     activeTab,
@@ -283,73 +277,16 @@ export function GuestOrdering({
     }
 
     // Ordering navigation tabs
-    const tabs = [
-        {
-            id: "menu",
-            label: "Menu",
-            icon: UtensilsCrossed,
-        },
-        {
-            id: "cart",
-            label: `Cart (${cartCount})`,
-            icon: ShoppingCart,
-        },
-        {
-            id: "orders",
-            label: "My Orders",
-            icon: ClipboardList,
-        },
-    ];
+        const cartTotal = cart.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0
+    );
 
     return (
         <section
             id="guest-ordering"
             className="space-y-6"
         >
-            {/* Section heading */}
-            <div>
-                <h2 className="text-2xl font-extrabold text-ink">
-                    Food &amp; Drink Ordering
-                </h2>
-
-                <p className="mt-2 text-sm text-muted">
-                    Enjoy in-cabana dining during your stay.
-                </p>
-            </div>
-
-            {/* Navigation tabs */}
-            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-white p-2">
-
-                {tabs.map((tab) => {
-                    const Icon = tab.icon;
-
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            disabled={submitting}
-                            aria-pressed={
-                                activeTab === tab.id
-                            }
-                            onClick={() =>
-                                changeTab(tab.id)
-                            }
-                            className={`flex flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition sm:flex-row sm:text-sm disabled:opacity-50 cursor-pointer ${
-                                activeTab === tab.id
-                                    ? "bg-brand text-white"
-                                    : "text-muted hover:bg-brand-soft hover:text-brand"
-                            }`}
-                        >
-                            <Icon size={18} />
-
-                            {tab.label}
-                        </button>
-                    );
-                })}
-
-            </div>
-
-            {/* Success message */}
             {success && (
                 <div
                     role="status"
@@ -366,30 +303,58 @@ export function GuestOrdering({
 
             {/* Menu */}
             {activeTab === "menu" && (
-                <GuestMenu
-                    items={menuItems}
-                    loading={menuLoading}
-                    error={menuError}
-                    onAdd={addToCart}
-                    onRetry={loadMenu}
-                />
+                <>
+                    <GuestMenu
+                        items={menuItems}
+                        loading={menuLoading}
+                        error={menuError}
+                        onAdd={addToCart}
+                        onRetry={loadMenu}
+                        cartItems={cart}
+                    />
+
+                    <div className="sticky bottom-0 z-20 flex justify-end border-t border-line bg-white p-4">
+
+                        <button
+                            type="button"
+                            disabled={
+                                submitting ||
+                                cartCount === 0
+                            }
+                            onClick={() =>
+                                changeTab("cart")
+                            }
+                            className="w-full rounded-xl bg-accent px-8 py-4 font-bold text-ink transition hover:bg-accent-dark disabled:opacity-50 sm:w-auto"
+                        >
+                            View order ({cartCount}{" "}
+                            {cartCount === 1 ? "item" : "items"}) LKR{" "}
+                            {cartTotal.toLocaleString("en-LK", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                            })}
+                        </button>
+
+                    </div>
+                </>
             )}
 
-            {/* Shopping cart */}
+            {/* Order Cart */}
             {activeTab === "cart" && (
                 <OrderCart
                     items={cart}
+                    menuItems={menuItems}
                     specialNotes={specialNotes}
                     onNotesChange={updateNotes}
                     onQuantityChange={updateQuantity}
                     onRemove={removeItem}
                     onSubmit={submitOrder}
+                    onBack={() => changeTab("menu")}
                     submitting={submitting}
                     error={submitError}
                 />
             )}
 
-            {/* Order tracking */}
+            {/* Order Tracking */}
             {activeTab === "orders" && (
                 <OrderTracking
                     orders={orders}
