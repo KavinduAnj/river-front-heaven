@@ -24,6 +24,7 @@ import { Button } from "@/components/staff/ui/Button";
 import { Badge } from "@/components/staff/ui/Badge";
 import { Drawer } from "@/components/staff/ui/Drawer";
 import { Alert } from "@/components/staff/ui/Alert";
+import { PrintableInvoiceModal } from "@/components/staff/billing/PrintableInvoiceModal";
 
 const PAYMENT_METHODS = [
   { value: "CASH", label: "Cash" },
@@ -175,6 +176,7 @@ export default function BillingPage() {
   // Drawers & Modals
   const [chargeDrawerOpen, setChargeDrawerOpen] = useState(false);
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
+  const [invoicePreviewOpen, setInvoicePreviewOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [customInvoiceNumber, setCustomInvoiceNumber] = useState("");
 
@@ -647,11 +649,11 @@ export default function BillingPage() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => handleDownloadPdf(false)}
-            disabled={!selectedResId || downloadingPdf || isPending}
+            onClick={() => setInvoicePreviewOpen(true)}
+            disabled={!selectedResId || !activeBill || isPending}
             className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {downloadingPdf ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} className="text-brand" />}
+            <FileText size={16} className="text-brand" />
             Generate invoice (PDF)
           </button>
 
@@ -1374,6 +1376,16 @@ export default function BillingPage() {
           )}
         </form>
       </Drawer>
+
+      {/* Printable Invoice Preview Modal */}
+      <PrintableInvoiceModal
+        open={invoicePreviewOpen}
+        bill={activeBill}
+        isDemoMode={getToken() === "demo_staff_token"}
+        downloadingPdf={downloadingPdf}
+        onDownloadPdf={() => handleDownloadPdf(true)}
+        onClose={() => setInvoicePreviewOpen(false)}
+      />
 
       {/* Checkout & Finalize Invoice Modal */}
       {checkoutModalOpen && (
