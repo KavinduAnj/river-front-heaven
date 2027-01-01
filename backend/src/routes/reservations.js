@@ -7,11 +7,19 @@ const asyncHandler = require("../utils/asyncHandler");
 const parseId = require("../utils/parseId");
 const validate = require("../middleware/validate");
 const { authenticate: staff } = require("../middleware/auth"); // any logged-in staff member
+const { hashPassword } = require("../services/passwords");
+const { findClash } = require("../services/availability");
 
 const router = express.Router();
 
-const ACTIVE = ["PENDING", "CONFIRMED", "CHECKED_IN"]; // these statuses occupy the cabana
-const show = { include: { guest: true, package: true }, omit: { portalPasswordHash: true } }; // never send the password hash
+const show = {
+  include: {
+    guest: true,
+    package: true,
+    payments: { where: { isAdvance: true }, select: { amount: true } },
+  },
+  omit: { portalPasswordHash: true },
+}; // never send the password hash
 
 const date = z.string().date(); // "2026-11-10"
 const bookingFields = {
@@ -26,13 +34,6 @@ const bookingFields = {
 const createSchema = z.object({ guestId: z.number().int().positive(), ...bookingFields });
 const editSchema = z.object(bookingFields);
 
-// THE overlap rule: a stay covers the nights from check-in up to (not including) check-out.
-// Two stays clash when each starts before the other ends, so a guest may arrive the day another leaves.
-const findClash = (from, to, excludeId) =>
-  prisma.reservation.findFirst({
-    where: { status: { in: ACTIVE }, checkInDate: { lt: to }, checkOutDate: { gt: from }, id: { not: excludeId } },
-  });
-
 // The checks for a new or edited booking
 async function check(b, excludeId) {
   const pkg = await prisma.stayPackage.findUnique({ where: { id: b.packageId } });
@@ -45,8 +46,12 @@ async function check(b, excludeId) {
 
   const from = new Date(b.checkInDate);
   const to = new Date(b.checkOutDate);
-  if (await findClash(from, to, excludeId)) {
-    throw new HttpError(409, "The cabana is not available for these dates", "DATES_UNAVAILABLE");
+  const clash = await findClash(from, to, excludeId);
+  if (clash) {
+    throw new HttpError(409, clash.reason || "The cabana is not available for these dates", "DATES_UNAVAILABLE", {
+      conflictType: clash.type,
+      conflictReference: clash.reference,
+    });
   }
   return { pkg, cabana, from, to };
 }
@@ -63,7 +68,12 @@ router.get("/availability", staff, validate(availabilityQuery, "query"), asyncHa
   const { from, to, excludeId } = req.query;
   if (to <= from) throw new HttpError(400, "to must be after from", "INVALID_DATES");
   const clash = await findClash(new Date(from), new Date(to), excludeId);
-  res.json({ available: !clash, conflictReference: clash?.reference ?? null });
+  res.json({
+    available: !clash,
+    conflictReference: clash?.reference ?? null,
+    conflictType: clash?.type ?? null,
+    reason: clash?.reason ?? null,
+  });
 }));
 
 // List, with optional filters. The calendar uses it too: ?from=2026-11-01&to=2026-12-01
@@ -112,8 +122,33 @@ router.post("/", staff, validate(createSchema), asyncHandler(async (req, res) =>
   res.status(201).json(reservation);
 }));
 
+// Lookup by reference e.g. RFH-0261
+router.get("/ref/:reference", staff, asyncHandler(async (req, res) => {
+  const reference = String(req.params.reference || "").trim().toUpperCase();
+  const r = await prisma.reservation.findUnique({
+    where: { reference },
+    ...show,
+  });
+  if (!r) throw new HttpError(404, "Reservation not found", "NOT_FOUND");
+  res.json(r);
+}));
+
 router.get("/:id", staff, asyncHandler(async (req, res) => {
   res.json(await find(parseId(req.params.id)));
+}));
+
+// Associate or switch guest on a reservation
+const linkGuestSchema = z.object({ guestId: z.number().int().positive() });
+router.patch("/:id/guest", staff, validate(linkGuestSchema), asyncHandler(async (req, res) => {
+  const r = await find(parseId(req.params.id));
+  const guest = await prisma.guest.findUnique({ where: { id: req.body.guestId } });
+  if (!guest) throw new HttpError(404, "Guest not found", "NOT_FOUND");
+  const updated = await prisma.reservation.update({
+    where: { id: r.id },
+    data: { guestId: guest.id },
+    ...show,
+  });
+  res.json(updated);
 }));
 
 // Edit: send the whole booking form again. It is checked exactly like a new booking.
@@ -154,5 +189,61 @@ router.patch("/:id/status", staff, validate(statusSchema), asyncHandler(async (r
   res.json(await prisma.reservation.update({ where: { id: r.id }, data: { status, cancelReason: reason }, ...show }));
 }));
 
+// ---------- Check-in and check-out ----------
+// Check-in: staff choose the guest's portal password. It switches the guest portal on.
+const passwordSchema = z.object({ portalPassword: z.string().min(6).max(72) });
+router.post("/:id/check-in", staff, validate(passwordSchema), asyncHandler(async (req, res) => {
+  const r = await find(parseId(req.params.id));
+  if (!["PENDING", "CONFIRMED"].includes(r.status)) {
+    throw new HttpError(409, "Only a pending or confirmed reservation can be checked in", "INVALID_STATUS");
+  }
+  if (await prisma.reservation.findFirst({ where: { status: "CHECKED_IN" } })) {
+    throw new HttpError(409, "Another guest is still checked in", "CABANA_OCCUPIED");
+  }
+
+  const [reservation] = await prisma.$transaction([
+    prisma.reservation.update({
+      where: { id: r.id },
+      data: {
+        status: "CHECKED_IN",
+        checkedInAt: new Date(),
+        portalActive: true,
+        mustChangePassword: true,
+        portalPasswordHash: await hashPassword(req.body.portalPassword),
+      },
+      ...show,
+    }),
+    prisma.cabana.update({ where: { id: r.cabanaId }, data: { status: "OCCUPIED" } }),
+  ]);
+  // The QR code only contains this address, never any guest or stay data
+  res.json({ ...reservation, loginUrl: `${process.env.FRONTEND_URL || "http://localhost:3000"}/guest/login` });
+}));
+
+// Check-out: closes the stay and switches the guest portal off
+router.post("/:id/check-out", staff, asyncHandler(async (req, res) => {
+  const r = await find(parseId(req.params.id));
+  if (r.status !== "CHECKED_IN") throw new HttpError(409, "Only a checked-in guest can be checked out", "INVALID_STATUS");
+
+  const [reservation] = await prisma.$transaction([
+    prisma.reservation.update({
+      where: { id: r.id },
+      data: { status: "CHECKED_OUT", checkedOutAt: new Date(), portalActive: false },
+      ...show,
+    }),
+    prisma.cabana.update({ where: { id: r.cabanaId }, data: { status: "AVAILABLE" } }),
+  ]);
+  res.json(reservation);
+}));
+
+// A guest forgot the password: staff set a new one (only while the guest is checked in)
+router.post("/:id/portal-password", staff, validate(passwordSchema), asyncHandler(async (req, res) => {
+  const r = await find(parseId(req.params.id));
+  if (r.status !== "CHECKED_IN") throw new HttpError(409, "The guest is not checked in", "INVALID_STATUS");
+  await prisma.reservation.update({
+    where: { id: r.id },
+    data: { portalPasswordHash: await hashPassword(req.body.portalPassword), mustChangePassword: true },
+  });
+  res.json({ message: "Password changed" });
+}));
 
 module.exports = router;
