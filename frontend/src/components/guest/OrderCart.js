@@ -1,13 +1,19 @@
 "use client";
 
+import { useState } from "react";
+
 import {
+    ArrowLeft,
     ShoppingCart,
     Plus,
     Minus,
     Trash2,
-    Send,
     LoaderCircle,
     CircleAlert,
+    DoorOpen,
+    LockKeyhole,
+    MessageSquare,
+    UtensilsCrossed,
 } from "lucide-react";
 
 function formatPrice(value) {
@@ -17,13 +23,38 @@ function formatPrice(value) {
     })}`;
 }
 
+function CartThumbnail({ src, name }) {
+    const [failed, setFailed] = useState(false);
+
+    return (
+        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-soft">
+            {src && !failed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                    src={src}
+                    alt={name}
+                    onError={() => setFailed(true)}
+                    className="size-full object-cover"
+                />
+            ) : (
+                <UtensilsCrossed
+                    size={28}
+                    className="text-brand/50"
+                />
+            )}
+        </div>
+    );
+}
+
 export function OrderCart({
     items = [],
+    menuItems = [],
     specialNotes = "",
     onNotesChange,
     onQuantityChange,
     onRemove,
     onSubmit,
+    onBack,
     submitting = false,
     error = "",
 }) {
@@ -38,26 +69,35 @@ export function OrderCart({
     );
 
     return (
-        <section className="space-y-5">
+        <section className="space-y-6">
 
             {/* Heading */}
             <div>
-                <h2 className="flex items-center gap-2 text-2xl font-extrabold text-ink">
-                    <ShoppingCart className="text-brand" />
-                    Your Order
+                <button
+                    type="button"
+                    onClick={onBack}
+                    disabled={submitting}
+                    className="mb-5 flex items-center gap-2 text-sm font-semibold text-brand disabled:opacity-50"
+                >
+                    <ArrowLeft size={20} />
+                    Back to menu
+                </button>
+
+                <h2 className="text-3xl font-bold text-ink sm:text-4xl">
+                    Your order
                 </h2>
 
-                <p className="mt-2 text-sm text-muted">
-                    Review and customize your order before submitting.
+                <p className="mt-3 text-sm text-muted sm:text-base">
+                    A little comfort, delivered to your room.
                 </p>
             </div>
 
-            {/* Empty cart */}
+            {/* Empty Cart */}
             {items.length === 0 ? (
-                <div className="rounded-2xl border border-line bg-white p-12 text-center">
+                <div className="rounded-xl border border-line bg-white p-10 text-center">
 
                     <ShoppingCart
-                        size={48}
+                        size={44}
                         className="mx-auto text-brand/40"
                     />
 
@@ -69,6 +109,13 @@ export function OrderCart({
                         Browse the menu and add your favourite items.
                     </p>
 
+                    <button
+                        type="button"
+                        onClick={onBack}
+                        className="mt-5 rounded-xl bg-accent px-6 py-3 text-sm font-bold text-ink hover:bg-accent-dark"
+                    >
+                        Browse menu
+                    </button>
                 </div>
             ) : (
                 <form
@@ -79,189 +126,227 @@ export function OrderCart({
                             onSubmit();
                         }
                     }}
-                    className="space-y-5"
+                    className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]"
                 >
 
-                    {/* Cart items */}
-                    <div className="space-y-3">
+                    {/* Left Side */}
+                    <div className="space-y-5">
 
-                        {items.map((item) => (
-                            <article
-                                key={item.cartId}
-                                className="rounded-2xl border border-line bg-white p-5 shadow-sm"
-                            >
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-xl font-bold text-ink">
+                                Order summary
+                            </h3>
 
-                                <div className="flex items-start justify-between gap-3">
+                            <p className="text-sm text-muted">
+                                {totalQuantity}{" "}
+                                {totalQuantity === 1
+                                    ? "item"
+                                    : "items"}
+                            </p>
+                        </div>
 
-                                    <div className="min-w-0">
-                                        <h3 className="break-words font-bold text-ink">
-                                            {item.name}
-                                        </h3>
+                        {/* Cart Items */}
+                        {items.map((item) => {
+                            const menuItem = menuItems.find(
+                                (entry) =>
+                                    entry.id === item.menuItemId
+                            );
 
-                                        <p className="mt-1 text-sm font-semibold text-brand">
-                                            {formatPrice(item.price)}
-                                        </p>
+                            return (
+                                <article
+                                    key={item.cartId}
+                                    className="space-y-4 rounded-xl border border-line bg-white p-5 shadow-sm"
+                                >
+                                    <div className="flex items-start gap-4">
 
-                                        {item.customization && (
-                                            <p className="mt-2 break-words rounded-lg bg-brand-soft p-2 text-xs text-brand-dark">
-                                                Customization:{" "}
+                                        <CartThumbnail
+                                            key={menuItem?.photoUrl ?? ""}
+                                            src={menuItem?.photoUrl}
+                                            name={item.name}
+                                        />
+
+                                        <div className="min-w-0 flex-1">
+
+                                            <h3 className="break-words text-lg font-bold text-ink">
+                                                {item.name}
+                                            </h3>
+
+                                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+
+                                                <p className="text-sm text-muted">
+                                                    Qty {item.quantity}
+                                                </p>
+
+                                                <p className="font-bold text-brand">
+                                                    {formatPrice(
+                                                        item.price *
+                                                        item.quantity
+                                                    )}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Customization */}
+                                    {item.customization && (
+                                        <div className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm text-ink">
+
+                                            <MessageSquare
+                                                size={18}
+                                                className="shrink-0 text-brand"
+                                            />
+
+                                            <p className="break-words">
                                                 {item.customization}
                                             </p>
-                                        )}
-                                    </div>
+                                        </div>
+                                    )}
 
-                                    <button
-                                        type="button"
-                                        disabled={submitting}
-                                        aria-label={`Remove ${item.name}`}
-                                        onClick={() =>
-                                            onRemove(item.cartId)
-                                        }
-                                        className="rounded-lg p-2 text-red-600 transition hover:bg-red-50 disabled:opacity-50"
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
+                                    {/* Quantity Controls */}
+                                    <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
 
-                                </div>
+                                        <div className="inline-flex items-center gap-3 rounded-lg border border-line p-1">
 
-                                {/* Quantity controls */}
-                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                                            <button
+                                                type="button"
+                                                aria-label={`Decrease ${item.name} quantity`}
+                                                disabled={
+                                                    submitting ||
+                                                    item.quantity <= 1
+                                                }
+                                                onClick={() =>
+                                                    onQuantityChange(
+                                                        item.cartId,
+                                                        item.quantity - 1
+                                                    )
+                                                }
+                                                className="grid size-8 place-items-center text-brand disabled:opacity-40"
+                                            >
+                                                <Minus size={17} />
+                                            </button>
 
-                                    <div className="flex items-center gap-3">
+                                            <span className="min-w-5 text-center font-semibold text-ink">
+                                                {item.quantity}
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                aria-label={`Increase ${item.name} quantity`}
+                                                disabled={submitting}
+                                                onClick={() =>
+                                                    onQuantityChange(
+                                                        item.cartId,
+                                                        item.quantity + 1
+                                                    )
+                                                }
+                                                className="grid size-8 place-items-center text-brand disabled:opacity-40"
+                                            >
+                                                <Plus size={17} />
+                                            </button>
+
+                                        </div>
 
                                         <button
                                             type="button"
-                                            aria-label={`Decrease ${item.name} quantity`}
-                                            disabled={
-                                                submitting ||
-                                                item.quantity <= 1
-                                            }
-                                            onClick={() =>
-                                                onQuantityChange(
-                                                    item.cartId,
-                                                    item.quantity - 1
-                                                )
-                                            }
-                                            className="grid size-9 place-items-center rounded-lg border border-line text-brand disabled:opacity-40"
-                                        >
-                                            <Minus size={16} />
-                                        </button>
-
-                                        <span className="min-w-6 text-center font-bold text-ink">
-                                            {item.quantity}
-                                        </span>
-
-                                        <button
-                                            type="button"
-                                            aria-label={`Increase ${item.name} quantity`}
                                             disabled={submitting}
+                                            aria-label={`Remove ${item.name}`}
                                             onClick={() =>
-                                                onQuantityChange(
-                                                    item.cartId,
-                                                    item.quantity + 1
-                                                )
+                                                onRemove(item.cartId)
                                             }
-                                            className="grid size-9 place-items-center rounded-lg border border-line text-brand disabled:opacity-40"
+                                            className="flex items-center gap-2 rounded-lg p-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-40"
                                         >
-                                            <Plus size={16} />
+                                            <Trash2 size={16} />
+                                            Remove
                                         </button>
 
                                     </div>
+                                </article>
+                            );
+                        })}
 
-                                    <span className="font-bold text-ink">
-                                        {formatPrice(
-                                            item.price * item.quantity
-                                        )}
-                                    </span>
+                        {/* Delivery Location */}
+                        <div className="space-y-3">
+                            <h3 className="text-lg font-bold text-ink">
+                                Delivery location
+                            </h3>
 
+                            <div className="flex items-center gap-4 rounded-xl border border-line bg-white p-5">
+
+                                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
+                                    <DoorOpen size={24} />
+                                </span>
+
+                                <div className="flex-1">
+                                    <p className="font-bold text-ink">
+                                        Your cabana
+                                    </p>
+
+                                    <p className="mt-1 text-sm text-muted">
+                                        Fixed to your checked-in stay
+                                    </p>
                                 </div>
 
-                            </article>
-                        ))}
-
-                    </div>
-
-                    {/* Special requests */}
-                    <div className="rounded-2xl border border-line bg-white p-5">
-
-                        <label
-                            htmlFor="specialNotes"
-                            className="block font-bold text-ink"
-                        >
-                            Special Requests
-                        </label>
-
-                        <p className="mt-1 text-sm text-muted">
-                            Add any additional instructions for your order.
-                        </p>
-
-                        <textarea
-                            id="specialNotes"
-                            value={specialNotes}
-                            onChange={(event) =>
-                                onNotesChange(event.target.value)
-                            }
-                            placeholder="E.g. Please deliver all items together..."
-                            maxLength={500}
-                            rows={4}
-                            disabled={submitting}
-                            className="mt-3 w-full resize-none rounded-xl border border-line p-3 text-sm outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-50"
-                        />
-
-                        <p className="mt-1 text-right text-xs text-muted">
-                            {specialNotes.length}/500
-                        </p>
-
-                    </div>
-
-                    {/* Order summary */}
-                    <div className="rounded-2xl border border-line bg-white p-5">
-
-                        <h3 className="text-lg font-bold text-ink">
-                            Order Summary
-                        </h3>
-
-                        <div className="mt-4 space-y-3 text-sm">
-
-                            <div className="flex justify-between">
-                                <span className="text-muted">
-                                    Total items
-                                </span>
-
-                                <span className="font-semibold text-ink">
-                                    {totalQuantity}
-                                </span>
+                                <LockKeyhole
+                                    size={20}
+                                    className="shrink-0 text-brand"
+                                />
                             </div>
-
-                            <div className="flex justify-between">
-                                <span className="text-muted">
-                                    Subtotal
-                                </span>
-
-                                <span className="font-semibold text-ink">
-                                    {formatPrice(total)}
-                                </span>
-                            </div>
-
                         </div>
 
-                        <div className="mt-4 flex justify-between border-t border-line pt-4">
+                        {/* Special Requests */}
+                        <div className="rounded-xl border border-line bg-white p-5">
 
-                            <span className="text-lg font-bold text-ink">
-                                Estimated Total
-                            </span>
+                            <label
+                                htmlFor="specialNotes"
+                                className="font-bold text-ink"
+                            >
+                                Special instructions
+                            </label>
 
-                            <span className="text-xl font-extrabold text-brand">
+                            <p className="mt-2 text-sm text-muted">
+                                Add any allergies, dietary needs
+                                or delivery instructions.
+                            </p>
+
+                            <textarea
+                                id="specialNotes"
+                                value={specialNotes}
+                                onChange={(event) =>
+                                    onNotesChange(event.target.value)
+                                }
+                                placeholder="Additional instructions..."
+                                rows={4}
+                                maxLength={500}
+                                disabled={submitting}
+                                className="mt-4 w-full resize-none rounded-xl border border-line p-3 text-sm outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-50"
+                            />
+
+                            <p className="mt-1 text-right text-xs text-muted">
+                                {specialNotes.length}/500
+                            </p>
+
+                        </div>
+                    </div>
+
+                    {/* Total and Submit */}
+                    <aside className="rounded-xl border border-line bg-white p-6 shadow-sm lg:sticky lg:top-6">
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+
+                            <h3 className="text-xl font-bold text-ink">
+                                Total
+                            </h3>
+
+                            <p className="text-xl font-bold text-brand">
                                 {formatPrice(total)}
-                            </span>
-
+                            </p>
                         </div>
 
-                        <p className="mt-3 text-xs text-muted">
-                            Final charges will be confirmed by the server.
+                        <p className="mt-4 text-sm leading-relaxed text-muted">
+                            Estimated total. Final charges will
+                            be confirmed by the server.
                         </p>
 
-                        {/* Error message */}
                         {error && (
                             <div
                                 role="alert"
@@ -272,42 +357,35 @@ export function OrderCart({
                                     className="shrink-0"
                                 />
 
-                                <span>{error}</span>
+                                {error}
                             </div>
                         )}
 
-                        {/* Submit order */}
                         <button
                             type="submit"
                             disabled={
                                 submitting ||
                                 items.length === 0
                             }
-                            className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 font-bold text-ink transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
+                            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-4 font-bold text-ink transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
                         >
-
                             {submitting ? (
                                 <>
                                     <LoaderCircle
                                         size={18}
                                         className="animate-spin"
                                     />
-                                    Placing Order...
+                                    Placing order...
                                 </>
                             ) : (
-                                <>
-                                    <Send size={18} />
-                                    Place Order
-                                </>
+                                "Place order"
                             )}
-
                         </button>
 
-                    </div>
+                    </aside>
 
                 </form>
             )}
-
         </section>
     );
 }
