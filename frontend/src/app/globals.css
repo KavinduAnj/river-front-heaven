@@ -17,3 +17,22 @@ body {
   background: var(--color-surface);
   color: var(--color-ink);
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #rfh-printable-invoice,
+  #rfh-printable-invoice * {
+    visibility: visible;
+  }
+  #rfh-printable-invoice {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
