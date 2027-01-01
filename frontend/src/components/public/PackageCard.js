@@ -18,9 +18,9 @@ function StayCard({
 }) {
     return (
         <label
-            className={`block min-h-[260px] cursor-pointer rounded-xl border bg-white p-6 shadow-sm transition focus-within:ring-2 focus-within:ring-brand ${
+            className={`flex h-full min-h-[260px] cursor-pointer flex-col rounded-2xl border bg-white p-6 shadow-sm transition focus-within:ring-2 focus-within:ring-brand sm:p-7 ${
                 selected
-                    ? "border-brand ring-1 ring-brand"
+                    ? "border-2 border-brand"
                     : "border-line hover:border-brand"
             }`}
         >

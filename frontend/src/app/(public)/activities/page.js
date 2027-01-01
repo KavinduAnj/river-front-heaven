@@ -46,7 +46,7 @@ export default function ActivitiesPage() {
     return (
         <>
             <div className="border-b border-line/70 bg-surface">
-                <div className="mx-auto flex max-w-6xl items-center gap-2 px-6 py-4 text-xs text-muted">
+                <div className="mx-auto flex max-w-[1180px] items-center gap-2 px-4 py-4 text-xs text-muted sm:px-6">
                     <Link
                         href="/"
                         className="inline-flex items-center gap-1.5 font-semibold text-ink transition hover:text-brand"
@@ -60,7 +60,7 @@ export default function ActivitiesPage() {
             </div>
 
             <section className="border-b border-line/70 bg-surface py-12">
-                <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 lg:flex-row lg:items-end lg:justify-between">
+                <div className="mx-auto flex max-w-[1180px] flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
                     <div className="max-w-xl">
                         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-brand">
                             Explore close to nature
@@ -107,7 +107,7 @@ export default function ActivitiesPage() {
             </section>
 
             <section className="bg-white py-12">
-                <div className="mx-auto max-w-6xl px-6">
+                <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                             <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">

@@ -22,19 +22,19 @@ export function PackageList({
             id="packages"
             className="bg-white py-16"
         >
-            <div className="mx-auto max-w-5xl px-6">
+            <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
 
                 <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                     <div>
-                        <p className="text-xs font-semibold tracking-widest text-brand">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">
                             STAY YOUR WAY
                         </p>
 
-                        <h2 className="mt-3 text-3xl font-bold text-ink">
+                        <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink">
                             Choose your stay
                         </h2>
 
-                        <p className="mt-3 text-sm text-muted">
+                        <p className="mt-2.5 text-sm text-muted">
                             The same private cabana, arranged
                             for the people travelling with you.
                         </p>
@@ -48,7 +48,7 @@ export function PackageList({
 
                 {loading || error ? (
                     <>
-                        <fieldset className="grid gap-5 sm:grid-cols-2">
+                        <fieldset className="grid items-stretch gap-6 md:grid-cols-2">
                             <legend className="sr-only">
                                 Preview stay packages
                             </legend>
@@ -100,7 +100,7 @@ export function PackageList({
                         No stay packages are currently available.
                     </p>
                 ) : (
-                    <fieldset className="grid gap-5 sm:grid-cols-2">
+                    <fieldset className="grid items-stretch gap-6 md:grid-cols-2">
                         <legend className="sr-only">
                             Choose your stay package
                         </legend>

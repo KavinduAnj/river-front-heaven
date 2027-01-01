@@ -296,54 +296,51 @@ export function AvailabilitySearch({
             id="availability"
             className="scroll-mt-6 bg-surface py-16"
         >
-            <div className="mx-auto max-w-5xl px-6">
+            <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
 
                 {/* Section Heading */}
                 <div className="mb-8">
-                    <p className="text-xs font-semibold tracking-widest text-brand">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">
                         PLAN YOUR ESCAPE
                     </p>
 
-                    <h2 className="mt-3 text-3xl font-bold text-ink">
+                    <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink">
                         Check availability
                     </h2>
 
-                    <p className="mt-3 text-sm text-muted">
+                    <p className="mt-2.5 text-sm text-muted">
                         Choose any free arrival and departure
                         dates. Booked nights are unavailable.
                     </p>
                 </div>
 
-                <div className="grid items-start gap-5 md:grid-cols-[2.4fr_1fr]">
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2.35fr)_minmax(290px,1fr)]">
 
                     {/* Calendar */}
-                    <div className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
+                    <div className="rounded-2xl bg-white p-5 shadow-sm sm:p-7">
 
                         {/* Month Navigation */}
-                        <div className="mb-6 flex items-center justify-between gap-2">
+                        <div className="mb-6 grid grid-cols-[auto_1fr_auto] items-center gap-3">
+                            <button
+                                type="button"
+                                aria-label="Previous month"
+                                disabled={
+                                    !month ||
+                                    month <= today.slice(0, 7)
+                                }
+                                onClick={() =>
+                                    setMonthOverride(
+                                        shiftMonth(month, -1)
+                                    )
+                                }
+                                className="grid size-9 place-items-center rounded-full border border-line text-brand transition hover:bg-brand-soft disabled:opacity-40"
+                            >
+                                <ChevronLeft size={18} />
+                            </button>
 
-                            <div className="flex items-center gap-3">
-                                <button
-                                    type="button"
-                                    aria-label="Previous month"
-                                    disabled={
-                                        !month ||
-                                        month <= today.slice(0, 7)
-                                    }
-                                    onClick={() =>
-                                        setMonthOverride(
-                                            shiftMonth(month, -1)
-                                        )
-                                    }
-                                    className="grid size-9 place-items-center rounded-full border border-line text-brand hover:bg-brand-soft disabled:opacity-40"
-                                >
-                                    <ChevronLeft size={18} />
-                                </button>
-
-                                <h3 className="text-lg font-bold text-ink">
-                                    {monthName}
-                                </h3>
-                            </div>
+                            <h3 className="text-center text-lg font-bold text-ink">
+                                {monthName}
+                            </h3>
 
                             <button
                                 type="button"
@@ -354,11 +351,10 @@ export function AvailabilitySearch({
                                         shiftMonth(month, 1)
                                     )
                                 }
-                                className="grid size-9 place-items-center rounded-full border border-line text-brand hover:bg-brand-soft disabled:opacity-40"
+                                className="grid size-9 place-items-center rounded-full border border-line text-brand transition hover:bg-brand-soft disabled:opacity-40"
                             >
                                 <ChevronRight size={18} />
                             </button>
-
                         </div>
 
                         {/* Weekdays */}
@@ -459,13 +455,13 @@ export function AvailabilitySearch({
                     </div>
 
                     {/* Selection Summary */}
-                    <aside className="rounded-xl bg-brand p-6 text-white">
+                    <aside className="rounded-2xl bg-brand p-6 text-white shadow-sm sm:p-7">
 
-                        <p className="text-xs font-semibold tracking-widest text-white/65">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/65">
                             YOUR SELECTION
                         </p>
 
-                        <h3 className="mt-3 text-lg font-bold">
+                        <h3 className="mt-3 text-xl font-bold">
                             {from && to
                                 ? `${formatDate(from)} – ${formatDate(to)}`
                                 : from
@@ -495,26 +491,26 @@ export function AvailabilitySearch({
                             Calendar guide
                         </h4>
 
-                        <div className="mt-4 space-y-4 text-xs text-white/80">
+                        <div className="mt-4 space-y-3.5 text-xs text-white/85">
 
                             <div className="flex items-center gap-3">
-                                <span className="size-4 rounded-md bg-white" />
+                                <span className="size-4 shrink-0 rounded-md bg-white ring-1 ring-white/50" />
                                 Free to select
                             </div>
 
                             <div className="flex items-center gap-3">
-                                <span className="size-4 rounded-md bg-brand-soft" />
+                                <span className="size-4 shrink-0 rounded-md bg-brand-soft ring-1 ring-white/60" />
                                 Your chosen range
                             </div>
 
                             <div className="flex items-center gap-3">
-                                <span className="size-4 rounded-md bg-gray-300" />
+                                <span className="size-4 shrink-0 rounded-md bg-gray-300 ring-1 ring-white/50" />
                                 Booked – unavailable
                             </div>
 
                         </div>
 
-                        <p className="mt-6 text-xs leading-relaxed text-white/65">
+                        <p className="mt-6 text-xs leading-relaxed text-white/70">
                             Rates are shown for your selected
                             package. Final confirmation is by phone.
                         </p>
@@ -525,7 +521,7 @@ export function AvailabilitySearch({
                 {/* Availability Result */}
                 <div
                     aria-live="polite"
-                    className={`mt-8 flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                    className={`mt-6 flex flex-col gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
                         unavailable || rangeError
                             ? "border-red-200 bg-red-50 text-red-800"
                             : available

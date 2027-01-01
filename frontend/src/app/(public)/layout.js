@@ -24,7 +24,7 @@ export default function PublicLayout({ children }) {
 
             <PublicFooter phone={phone} />
 
-            <div className="h-16" />
+            <div className="h-[68px] sm:h-16" />
 
             <CallBar
                 phone={phone}

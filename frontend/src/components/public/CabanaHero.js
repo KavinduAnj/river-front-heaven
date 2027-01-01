@@ -68,12 +68,20 @@ export function CabanaHero({ cabana, error }) {
         );
     }
 
+    function scrollToAvailability(event) {
+        const section = document.getElementById("availability");
+        if (section) {
+            event.preventDefault();
+            section.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }
+
     return (
         <section className="bg-surface">
 
             {/* Photo Gallery */}
-            <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-brand-soft shadow-lg sm:aspect-[2.38/1]">
+            <div className="mx-auto max-w-[1180px] px-4 pt-6 sm:px-6">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-brand-soft shadow-lg sm:aspect-[2.38/1]">
 
                     {failedSrc === photo ? (
                         <div className="grid size-full place-items-center text-muted">
@@ -105,8 +113,8 @@ export function CabanaHero({ cabana, error }) {
                     </div>
 
                     {/* Photo Caption */}
-                    <div className="absolute bottom-5 left-5 text-white">
-                        <p className="text-sm font-medium">
+                    <div className="absolute bottom-5 left-5 right-28 text-white">
+                        <p className="truncate text-sm font-medium">
                             {previewPhoto
                                 ? "Cabana design preview"
                                 : name}
@@ -160,10 +168,10 @@ export function CabanaHero({ cabana, error }) {
             </div>
 
             {/* Cabana Details */}
-            <div className="mx-auto grid max-w-5xl gap-8 px-6 py-12 md:grid-cols-[1.5fr_1fr] md:items-center">
+            <div className="mx-auto grid max-w-[1180px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] md:items-center md:gap-12">
 
                 <div>
-                    <p className="text-xs font-semibold tracking-widest text-brand">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">
                         ONE PRIVATE CABANA · RIVERSIDE SRI LANKA
                     </p>
 
@@ -171,7 +179,7 @@ export function CabanaHero({ cabana, error }) {
                         {name}
                     </h1>
 
-                    <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">
+                    <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
                         {description}
                     </p>
 
@@ -184,10 +192,10 @@ export function CabanaHero({ cabana, error }) {
                     )}
                 </div>
 
-                <div className="flex flex-col items-start gap-5">
+                <div className="flex flex-col items-start gap-5 md:w-full md:items-end">
 
                     {/* Facilities */}
-                    <div className="flex max-w-sm flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 md:justify-end">
                         {facilities.map((facility) => {
                             const Icon =
                                 getFacilityIcon(facility);
@@ -195,7 +203,7 @@ export function CabanaHero({ cabana, error }) {
                             return (
                                 <span
                                     key={facility}
-                                    className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-2 text-xs font-medium text-ink"
+                                    className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-ink shadow-xs"
                                 >
                                     <Icon
                                         size={15}
@@ -211,7 +219,8 @@ export function CabanaHero({ cabana, error }) {
                     {/* Check Availability */}
                     <a
                         href="#availability"
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-ink transition hover:bg-accent-dark sm:w-auto"
+                        onClick={scrollToAvailability}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-bold text-ink shadow-xs transition hover:bg-accent-dark sm:w-auto"
                     >
                         <CalendarCheck size={18} />
                         Check availability
