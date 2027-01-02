@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Waves } from "lucide-react";
+import { Logo } from "@/components/Logo";
 
 export function PublicFooter({ phone }) {
     return (
@@ -7,9 +7,7 @@ export function PublicFooter({ phone }) {
             <div className="mx-auto flex max-w-[1180px] flex-col gap-10 px-4 py-12 sm:flex-row sm:items-start sm:justify-between sm:px-6">
                 <div className="max-w-md">
                     <div className="flex items-center gap-3">
-                        <span className="grid size-10 shrink-0 place-items-center rounded-full border border-white/70">
-                            <Waves size={20} />
-                        </span>
+                        <Logo className="size-10 rounded-full border border-white/70" />
                         <span className="text-lg font-bold">River Front Heaven</span>
                     </div>
                     <p className="mt-4 text-sm leading-relaxed text-white/80">

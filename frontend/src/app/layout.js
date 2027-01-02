@@ -5,6 +5,8 @@ export const metadata = {
   description: "Hotel management and booking system",
 };
 
+
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="h-full antialiased">

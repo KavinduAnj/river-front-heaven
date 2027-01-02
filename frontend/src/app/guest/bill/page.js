@@ -13,9 +13,9 @@ import {
   Receipt,
   RefreshCw,
   UtensilsCrossed,
-  Waves,
   Wine,
 } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { clearGuestToken, getGuestToken, guestApi } from "@/lib/api";
 import { Badge } from "@/components/staff/ui/Badge";
 
@@ -100,9 +100,7 @@ export default function GuestRunningBillPage() {
       <header className="bg-brand text-white">
         <div className="mx-auto flex h-20 max-w-4xl items-center justify-between px-6">
           <Link href="/guest" className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-full border border-white/70">
-              <Waves size={20} />
-            </span>
+            <Logo className="size-10 rounded-full border border-white/70" />
             <span>
               <span className="block font-bold leading-tight">River Front Heaven</span>
               <span className="block text-xs text-white/75">Guest Portal</span>

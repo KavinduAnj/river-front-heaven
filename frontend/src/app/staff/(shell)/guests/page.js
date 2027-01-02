@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Waves,
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
@@ -23,6 +22,7 @@ import {
   Check,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/staff/ui/Button";
 import { Card } from "@/components/staff/ui/Card";
 import { Badge } from "@/components/staff/ui/Badge";
@@ -913,9 +913,7 @@ function CheckInWizardContent() {
                 {/* Header Banner */}
                 <div className="flex items-start justify-between border-b border-line pb-6">
                   <div className="flex items-center gap-3">
-                    <span className="grid size-12 place-items-center rounded-2xl bg-brand text-white shadow-md">
-                      <Waves size={24} />
-                    </span>
+                    <Logo className="size-12 rounded-2xl border border-line shadow-md" />
                     <div>
                       <h3 className="text-xl font-black tracking-tight text-ink">River Front Heaven</h3>
                       <p className="text-xs font-medium text-muted">Hotel &amp; Safari Resort · Sri Lanka</p>
