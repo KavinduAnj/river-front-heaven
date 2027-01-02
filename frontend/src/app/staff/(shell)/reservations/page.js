@@ -1,4 +1,5 @@
 "use client";
+import { useStaff } from "@/lib/staff-context";
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -11,6 +12,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { api, getToken } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
 import { Alert } from "@/components/staff/ui/Alert";
 import {
   INITIAL_RESERVATIONS,
@@ -39,6 +41,7 @@ export default function ReservationsPage() {
 
 function ReservationsContent() {
   const router = useRouter();
+  const user = useStaff();
   const searchParams = useSearchParams();
 
   const token = typeof window !== "undefined" ? getToken() : null;
@@ -129,6 +132,34 @@ function ReservationsContent() {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadData]);
+
+  // Listen for real-time reservation status updates.
+useEffect(() => {
+  if (!user || isDemoMode) return;
+
+  const socket = getSocket();
+  if (!socket) return;
+
+  const handleReservationUpdate = () => {
+    // Reload reservation data to keep the calendar and list synchronized.
+    loadData({ isRefresh: true });
+  };
+
+  const subscribeToEvents = () => {
+    socket.on("reservation:status-changed", handleReservationUpdate);
+  };
+
+  if (socket.connected) {
+    subscribeToEvents();
+  } else {
+    socket.once("connect", subscribeToEvents);
+  }
+
+  return () => {
+    socket.off("connect", subscribeToEvents);
+    socket.off("reservation:status-changed", handleReservationUpdate);
+  };
+}, [user, isDemoMode, loadData]);
 
   // Handlers
   function handleNavigateMonth(direction) {

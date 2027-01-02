@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { UtensilsCrossed, Wine, RefreshCw } from "lucide-react";
 import { api, getToken } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
 import { useStaff } from "@/lib/staff-context";
 import { Alert } from "@/components/staff/ui/Alert";
 import { Card } from "@/components/staff/ui/Card";
@@ -105,6 +106,48 @@ function FoodAndBeverageContent() {
     }, 0);
     return () => clearTimeout(timer);
   }, [loadData]);
+
+  // Listen for real-time F&B order updates.
+  useEffect(() => {
+    if (!user || isDemoMode) return;
+
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleOrderCreated = () => {
+      // Reload the full order data so reservation and guest details are included.
+      loadData({ isRefresh: true });
+    };
+
+    const handleOrderStatusChanged = (event) => {
+      if (!event?.order) return;
+
+      const { id, status } = event.order;
+
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === id ? { ...order, status } : order
+        )
+      );
+    };
+
+    const subscribeToEvents = () => {
+      socket.on("fnb:order-created", handleOrderCreated);
+      socket.on("fnb:order-status-changed", handleOrderStatusChanged);
+    };
+
+    if (socket.connected) {
+      subscribeToEvents();
+    } else {
+      socket.once("connect", subscribeToEvents);
+    }
+
+    return () => {
+      socket.off("connect", subscribeToEvents);
+      socket.off("fnb:order-created", handleOrderCreated);
+      socket.off("fnb:order-status-changed", handleOrderStatusChanged);
+    };
+  }, [user, isDemoMode, loadData]);
 
   // F&B status transition handler
   async function handleUpdateOrderStatus(orderId, newStatus) {
@@ -278,18 +321,16 @@ function FoodAndBeverageContent() {
         <button
           type="button"
           onClick={() => setTab("orders")}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-            tab === "orders"
+          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${tab === "orders"
               ? "bg-brand text-white shadow-xs"
               : "border border-line bg-white text-muted hover:text-ink"
-          }`}
+            }`}
         >
           <UtensilsCrossed size={16} />
           <span>Order queue</span>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              tab === "orders" ? "bg-white/20 text-white" : "bg-surface text-ink"
-            }`}
+            className={`rounded-full px-2 py-0.5 text-xs ${tab === "orders" ? "bg-white/20 text-white" : "bg-surface text-ink"
+              }`}
           >
             {activeQueueCount}
           </span>
@@ -298,18 +339,16 @@ function FoodAndBeverageContent() {
         <button
           type="button"
           onClick={() => setTab("bar")}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-            tab === "bar"
+          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${tab === "bar"
               ? "bg-brand text-white shadow-xs"
               : "border border-line bg-white text-muted hover:text-ink"
-          }`}
+            }`}
         >
           <Wine size={16} />
           <span>Bar entry</span>
           <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              tab === "bar" ? "bg-white/20 text-white" : "bg-surface text-ink"
-            }`}
+            className={`rounded-full px-2 py-0.5 text-xs ${tab === "bar" ? "bg-white/20 text-white" : "bg-surface text-ink"
+              }`}
           >
             {barOrders.length}
           </span>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -27,6 +26,10 @@ import {
 } from "@/lib/api";
 
 import { GuestOrdering } from "@/components/guest/GuestOrdering";
+import {
+    connectGuestSocket,
+    disconnectGuestSocket,
+} from "@/lib/socket";
 import { Logo } from "@/components/Logo";
 
 function formatStayDate(value) {
@@ -135,6 +138,37 @@ export default function GuestStayPage() {
             cancelled = true;
         };
     }, [router]);
+
+
+    // Listen for real-time reservation updates.
+    useEffect(() => {
+        if (!getGuestToken()) return;
+
+        const socket = connectGuestSocket();
+        if (!socket) return;
+
+        const handleReservationUpdate = async () => {
+            try {
+                // Refresh the guest's stay details after a reservation update.
+                const data = await guestApi("/guest/stay");
+                setStay(data);
+            } catch (err) {
+                if (err.status !== 401) {
+                    setError(
+                        err.message || "Could not refresh your stay details."
+                    );
+                }
+            }
+        };
+
+        socket.on("guest:reservation-updated", handleReservationUpdate);
+
+        return () => {
+            socket.off("guest:reservation-updated", handleReservationUpdate);
+            disconnectGuestSocket();
+        };
+    }, []);
+
 
     function handleSignOut() {
         clearGuestToken();
