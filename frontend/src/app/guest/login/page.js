@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CircleAlert, Eye, EyeOff, KeyRound, Waves } from "lucide-react";
+import { ArrowLeft, CircleAlert, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { guestApi, setGuestToken } from "@/lib/api";
 
 export default function GuestLoginPage() {
@@ -62,9 +63,7 @@ export default function GuestLoginPage() {
                     className="w-full max-w-[480px] rounded-2xl bg-white p-8 text-ink shadow-xl sm:p-10"
                 >
                     <div className="flex items-center justify-center gap-3">
-                        <span className="grid size-10 place-items-center rounded-full bg-brand text-white">
-                            <Waves size={20} />
-                        </span>
+                        <Logo className="size-10 rounded-full border border-line" />
                         <div>
                             <div className="font-bold leading-tight">River Front Heaven</div>
                             <div className="text-sm text-muted">Sri Lanka</div>

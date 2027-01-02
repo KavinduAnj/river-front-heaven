@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
-    Waves,
     Home,
     UtensilsCrossed,
     ClipboardList,
@@ -28,6 +27,7 @@ import {
 } from "@/lib/api";
 
 import { GuestOrdering } from "@/components/guest/GuestOrdering";
+import { Logo } from "@/components/Logo";
 
 function formatStayDate(value) {
     if (!value) return "--";
@@ -193,9 +193,7 @@ export default function GuestStayPage() {
                         href="/guest"
                         className="flex items-center gap-3"
                     >
-                        <span className="grid size-11 shrink-0 place-items-center rounded-full border border-white/70">
-                            <Waves size={23} />
-                        </span>
+                        <Logo className="size-11 rounded-full border border-white/70" />
 
                         <span>
                             <span className="block font-bold leading-tight sm:text-lg">

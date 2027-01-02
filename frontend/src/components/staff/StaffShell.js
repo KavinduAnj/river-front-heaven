@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Waves, Bell, Plus, LogOut, UserRound, Menu, X } from "lucide-react";
+import { Bell, Plus, LogOut, UserRound, Menu, X } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { api, getToken, clearToken } from "@/lib/api";
 import { connectSocket, disconnectSocket } from "@/lib/socket";
 import { StaffContext } from "@/lib/staff-context";
@@ -85,9 +86,7 @@ export default function StaffShell({ children }) {
         <>
             <div className="flex items-start justify-between px-3 pb-6 pt-3">
                 <div>
-                    <span className="grid size-11 place-items-center rounded-full border border-white/70">
-                        <Waves size={22} />
-                    </span>
+                    <Logo className="size-11 rounded-full border border-white/70" />
                     <div className="mt-4 text-xl font-bold">River Front Heaven</div>
                     <div className="text-sm text-white/70">Hotel &amp; safari resort · Sri Lanka</div>
                 </div>

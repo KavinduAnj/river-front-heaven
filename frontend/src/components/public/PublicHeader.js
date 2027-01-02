@@ -2,7 +2,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Waves, User, Menu, X } from "lucide-react";
+import { User, Menu, X } from "lucide-react";
+import { Logo } from "@/components/Logo";
 
 const LINKS = [
     { href: "/", label: "The cabana" },
@@ -21,9 +22,7 @@ export function PublicHeader() {
                     onClick={() => setMenuOpen(false)}
                     className="flex shrink-0 items-center gap-3"
                 >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full border border-white/70">
-                        <Waves size={20} />
-                    </span>
+                    <Logo className="size-10 rounded-full border border-white/70" />
                     <span>
                         <span className="block font-bold leading-tight">River Front Heaven</span>
                         <span className="block text-sm text-white/70">Sri Lanka</span>
