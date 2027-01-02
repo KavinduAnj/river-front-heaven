@@ -9,6 +9,7 @@ const validate = require("../middleware/validate");
 const { authenticate: staff } = require("../middleware/auth"); // any logged-in staff member
 const { hashPassword } = require("../services/passwords");
 const { findClash } = require("../services/availability");
+const { emitReservationUpdate } = require("../services/socket");
 
 const router = express.Router();
 
@@ -183,10 +184,25 @@ const statusSchema = z.object({ status: z.enum(Object.keys(MOVES)), reason: z.st
 router.patch("/:id/status", staff, validate(statusSchema), asyncHandler(async (req, res) => {
   const { status, reason } = req.body;
   const r = await find(parseId(req.params.id));
-  if (!MOVES[status].includes(r.status)) throw new HttpError(409, `A ${r.status.toLowerCase()} reservation cannot become ${status.toLowerCase()}`, "INVALID_STATUS");
-  if (status === "CANCELLED" && !reason) throw new HttpError(400, "A reason is required to cancel", "VALIDATION_ERROR");
 
-  res.json(await prisma.reservation.update({ where: { id: r.id }, data: { status, cancelReason: reason }, ...show }));
+  if (!MOVES[status].includes(r.status)) {
+    throw new HttpError(409, `A ${r.status.toLowerCase()} reservation cannot become ${status.toLowerCase()}`, "INVALID_STATUS");
+  }
+
+  if (status === "CANCELLED" && !reason) {
+    throw new HttpError(400, "A reason is required to cancel", "VALIDATION_ERROR");
+  }
+
+  const updated = await prisma.reservation.update({
+    where: { id: r.id },
+    data: { status, cancelReason: reason },
+    ...show,
+  });
+
+  // Notify staff and the guest after the database update succeeds.
+  emitReservationUpdate(updated);
+  // The QR code only contains this address, never guest or stay data.
+  res.json(updated);
 }));
 
 // ---------- Check-in and check-out ----------
@@ -215,8 +231,14 @@ router.post("/:id/check-in", staff, validate(passwordSchema), asyncHandler(async
     }),
     prisma.cabana.update({ where: { id: r.cabanaId }, data: { status: "OCCUPIED" } }),
   ]);
-  // The QR code only contains this address, never any guest or stay data
-  res.json({ ...reservation, loginUrl: `${process.env.FRONTEND_URL || "http://localhost:3000"}/guest/login` });
+
+  // Notify staff and the guest after successful check-in.
+  emitReservationUpdate(reservation);
+
+  res.json({
+    ...reservation,
+    loginUrl: `${process.env.FRONTEND_URL || "http://localhost:3000"}/guest/login`,
+  });
 }));
 
 // Check-out: closes the stay and switches the guest portal off
@@ -232,8 +254,12 @@ router.post("/:id/check-out", staff, asyncHandler(async (req, res) => {
     }),
     prisma.cabana.update({ where: { id: r.cabanaId }, data: { status: "AVAILABLE" } }),
   ]);
+  // Notify staff and the guest after successful check-out.
+  emitReservationUpdate(reservation);
+
   res.json(reservation);
 }));
+
 
 // A guest forgot the password: staff set a new one (only while the guest is checked in)
 router.post("/:id/portal-password", staff, validate(passwordSchema), asyncHandler(async (req, res) => {
