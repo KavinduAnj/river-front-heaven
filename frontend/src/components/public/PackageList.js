@@ -1,117 +1,122 @@
-
 "use client";
 
-import { useApi } from "@/lib/useApi";
-import { PackageCard } from "@/components/public/PackageCard";
-import { Users } from "lucide-react";
+import { useState } from "react";
 
-function PackagePlaceholder() {
-    return (
-        <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+import {
+    PackageCard,
+    PackagePreviewCard,
+} from "@/components/public/PackageCard";
 
-            <div className="bg-brand p-5 text-white">
-                <h3 className="text-2xl font-bold">
-                    Package details
-                </h3>
-
-                <p className="mt-2 text-3xl font-bold">
-                    LKR —
-                </p>
-
-                <p className="text-sm text-white/80">
-                    per night
-                </p>
-            </div>
-
-            <div className="space-y-4 p-6">
-
-                <div className="h-3 rounded bg-gray-200" />
-
-                <div className="h-3 w-3/4 rounded bg-gray-200" />
-
-                <div className="flex items-center gap-2 text-gray-500">
-                    <Users size={18} />
-                    Guest capacity —
-                </div>
-
-                <div className="space-y-3 border-t pt-4">
-                    <h4 className="font-semibold">
-                        Package Inclusions
-                    </h4>
-
-                    <div className="h-3 rounded bg-gray-200" />
-                    <div className="h-3 w-4/5 rounded bg-gray-200" />
-                    <div className="h-3 w-3/4 rounded bg-gray-200" />
-                </div>
-
-                <button
-                    type="button"
-                    disabled
-                    className="w-full cursor-not-allowed rounded-xl bg-gray-200 px-4 py-3 font-semibold text-gray-500"
-                >
-                    Currently unavailable
-                </button>
-
-            </div>
-        </article>
-    );
-}
-
-export function PackageList() {
-    const { data, error } = useApi("/public/packages");
-
-    const packages = data?.data ?? [];
+export function PackageList({
+    packages = [],
+    selectedId,
+    onSelect,
+    loading,
+    error,
+}) {
+    const [previewSelection, setPreviewSelection] =
+        useState("couple");
 
     return (
         <section
             id="packages"
-            className="mx-auto max-w-6xl px-6 py-12"
+            className="bg-white py-16"
         >
-            <div className="mb-8 text-center">
+            <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
 
-                <p className="text-xs font-semibold tracking-widest text-brand">
-                    STAY WITH US
-                </p>
+                <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">
+                            STAY YOUR WAY
+                        </p>
 
-                <h2 className="mt-3 text-3xl font-extrabold">
-                    Explore Our Stay Packages
-                </h2>
+                        <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink">
+                            Choose your stay
+                        </h2>
 
-                <p className="mt-3 text-muted">
-                    Choose the perfect package for your riverside getaway.
-                </p>
+                        <p className="mt-2.5 text-sm text-muted">
+                            The same private cabana, arranged
+                            for the people travelling with you.
+                        </p>
+                    </div>
+
+                    <p className="max-w-xs text-sm text-muted md:text-right">
+                        Select a package to preview
+                        availability and indicative pricing.
+                    </p>
+                </div>
+
+                {loading || error ? (
+                    <>
+                        <fieldset className="grid items-stretch gap-6 md:grid-cols-2">
+                            <legend className="sr-only">
+                                Preview stay packages
+                            </legend>
+
+                            <PackagePreviewCard
+                                title="Couple package"
+                                capacity="Up to 2 guests"
+                                inclusions={[
+                                    "[Inclusion] for two guests",
+                                    "Daily riverfront breakfast",
+                                    "One [inclusion] experience",
+                                ]}
+                                selected={
+                                    previewSelection === "couple"
+                                }
+                                onSelect={() =>
+                                    setPreviewSelection("couple")
+                                }
+                            />
+
+                            <PackagePreviewCard
+                                title="Family package"
+                                capacity="Up to [n] guests"
+                                inclusions={[
+                                    "[Inclusion] for the family",
+                                    "Daily riverfront breakfast",
+                                    "[Inclusion] for younger guests",
+                                ]}
+                                selected={
+                                    previewSelection === "family"
+                                }
+                                onSelect={() =>
+                                    setPreviewSelection("family")
+                                }
+                            />
+                        </fieldset>
+
+                        <p
+                            role="status"
+                            className="mt-4 text-xs text-muted"
+                        >
+                            {loading
+                                ? "Loading package details..."
+                                : "Design preview only. Live package details are currently unavailable."}
+                        </p>
+                    </>
+                ) : packages.length === 0 ? (
+                    <p className="text-sm text-muted">
+                        No stay packages are currently available.
+                    </p>
+                ) : (
+                    <fieldset className="grid items-stretch gap-6 md:grid-cols-2">
+                        <legend className="sr-only">
+                            Choose your stay package
+                        </legend>
+
+                        {packages.map((pkg) => (
+                            <PackageCard
+                                key={pkg.id}
+                                pkg={pkg}
+                                selected={selectedId === pkg.id}
+                                onSelect={onSelect}
+                            />
+                        ))}
+                    </fieldset>
+                )}
 
             </div>
-
-            {error && (
-                <p role="alert" className="mb-6 text-center text-muted">
-                    Package details are currently unavailable.
-                </p>
-            )}
-
-            {!data && !error && (
-                <p role="status" className="mb-6 text-center text-muted">
-                    Loading packages...
-                </p>
-            )}
-
-            {error || !data ? (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {[1, 2, 3].map((id) => (
-                        <PackagePlaceholder key={id} />
-                    ))}
-                </div>
-            ) : packages.length === 0 ? (
-                <p className="text-center text-muted">
-                    No stay packages are currently available.
-                </p>
-            ) : (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {packages.map((pkg) => (
-                        <PackageCard key={pkg.id} pkg={pkg} />
-                    ))}
-                </div>
-            )}
         </section>
     );
 }

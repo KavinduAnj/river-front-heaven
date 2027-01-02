@@ -16,14 +16,14 @@ export function CallBar({ phone, whatsapp }) {
         : undefined;
 
     return (
-        <div className="fixed inset-x-0 bottom-0 z-40 bg-accent text-ink">
-            <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-accent text-ink shadow-lg">
+            <div className="mx-auto flex min-h-16 max-w-[1180px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
 
                 {/* Call Button */}
                 <a
                     href={phoneHref}
                     aria-disabled={!phoneHref}
-                    className={`flex items-center gap-2 font-bold ${
+                    className={`flex min-w-0 items-center gap-2.5 font-bold ${
                         !phoneHref
                             ? "cursor-not-allowed opacity-70"
                             : "hover:opacity-80"
@@ -33,7 +33,16 @@ export function CallBar({ phone, whatsapp }) {
                         <Phone size={18} />
                     </span>
 
-                    <span>Call to book</span>
+                    <span className="flex min-w-0 flex-col leading-tight sm:flex-row sm:items-baseline sm:gap-1.5">
+                        <span className="text-sm sm:text-base">
+                            {phone ? "Call to book:" : "Call to book"}
+                        </span>
+                        {phone && (
+                            <span className="truncate text-xs font-semibold sm:text-base sm:font-bold">
+                                {phone}
+                            </span>
+                        )}
+                    </span>
                 </a>
 
                 {/* WhatsApp Button */}
@@ -42,14 +51,14 @@ export function CallBar({ phone, whatsapp }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-disabled={!whatsappHref}
-                    className={`flex items-center gap-2 rounded-xl bg-green-700 px-4 py-2.5 font-semibold text-white ${
+                    className={`flex shrink-0 items-center gap-2 rounded-xl bg-green-700 px-4 py-2.5 text-sm font-semibold text-white transition ${
                         !whatsappHref
                             ? "cursor-not-allowed opacity-70"
                             : "hover:bg-green-800"
                     }`}
                 >
-                    <MessageCircle size={20} />
-                    WhatsApp
+                    <MessageCircle size={18} />
+                    <span>WhatsApp</span>
                 </a>
 
             </div>

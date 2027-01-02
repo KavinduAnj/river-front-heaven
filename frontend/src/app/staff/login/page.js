@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Waves, ShieldCheck, Eye, EyeOff, CircleAlert, Sparkles } from "lucide-react";
+import { ShieldCheck, Eye, EyeOff, CircleAlert, Sparkles } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { api, setToken } from "@/lib/api";
 
 export default function StaffLogin() {
@@ -54,9 +55,7 @@ export default function StaffLogin() {
 
                 <form onSubmit={onSubmit} className="w-full max-w-[480px] rounded-2xl bg-white p-10 text-ink shadow-xl">
                     <div className="flex items-center justify-center gap-3">
-                        <span className="grid size-10 place-items-center rounded-full bg-brand text-white">
-                            <Waves size={20} />
-                        </span>
+                        <Logo className="size-10 rounded-full border border-line" />
                         <div>
                             <div className="font-bold leading-tight">River Front Heaven</div>
                             <div className="text-sm text-muted">Sri Lanka</div>

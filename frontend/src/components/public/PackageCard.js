@@ -1,62 +1,121 @@
-import { Users, Check } from "lucide-react";
+"use client";
 
-export function PackageCard({ pkg }) {
+import {
+    Users,
+    Check,
+    Circle,
+    CircleCheck,
+} from "lucide-react";
+
+function StayCard({
+    title,
+    capacity,
+    price,
+    inclusions,
+    selected,
+    onSelect,
+    groupName,
+}) {
     return (
-        <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:shadow-lg">
-            <div className="bg-brand p-5 text-white">
-                <h3 className="text-2xl font-bold">
-                    {pkg.name}
-                </h3>
+        <label
+            className={`flex h-full min-h-[260px] cursor-pointer flex-col rounded-2xl border bg-white p-6 shadow-sm transition focus-within:ring-2 focus-within:ring-brand sm:p-7 ${
+                selected
+                    ? "border-2 border-brand"
+                    : "border-line hover:border-brand"
+            }`}
+        >
+            <input
+                type="radio"
+                name={groupName}
+                checked={selected}
+                onChange={onSelect}
+                className="sr-only"
+            />
 
-                <p className="mt-2 text-3xl font-bold">
-                    LKR {Number(pkg.pricePerNight).toLocaleString()}
-                </p>
+            <span className="flex items-center justify-between gap-3">
+                <span className="text-lg font-bold text-ink">
+                    {title}
+                </span>
 
-                <p className="text-sm text-white/80">
-                    per night
-                </p>
-            </div>
-
-            <div className="space-y-4 p-6">
-                <p className="text-gray-600">
-                    {pkg.description}
-                </p>
-
-                <div className="flex items-center gap-2 text-gray-700">
-                    <Users size={18} />
-                    <span>
-                        {pkg.maxAdults} Adults, {pkg.maxChildren} Children
+                {selected ? (
+                    <span className="flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
+                        <CircleCheck size={18} />
+                        Selected
                     </span>
-                </div>
+                ) : (
+                    <Circle
+                        size={20}
+                        className="text-gray-300"
+                    />
+                )}
+            </span>
 
-                <div className="border-t pt-4">
-                    <h4 className="mb-3 font-semibold">
-                        Package Inclusions
-                    </h4>
+            <span className="mt-2 flex items-center gap-2 text-xs text-muted">
+                <Users size={15} />
+                {capacity}
+            </span>
 
-                    <ul className="space-y-2">
-                        {pkg.inclusions?.map((item, index) => (
-                            <li
-                                key={index}
-                                className="flex items-center gap-2 text-gray-600"
-                            >
-                                <Check
-                                    size={17}
-                                    className="text-green-600"
-                                />
-                                {item}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
+            <span className="mt-5 flex items-baseline gap-2">
+                <span className="text-2xl font-bold text-brand">
+                    LKR {price}
+                </span>
 
-                <a
-                    href="#availability"
-                    className="block rounded-xl bg-brand px-4 py-3 text-center font-semibold text-white hover:opacity-90"
-                >
-                    Check Availability
-                </a>
-            </div>
-        </article>
+                <span className="text-xs text-muted">
+                    / night
+                </span>
+            </span>
+
+            <span className="mt-5 block space-y-3">
+                {inclusions.map((item, index) => (
+                    <span
+                        key={index}
+                        className="flex items-center gap-3 text-sm text-muted"
+                    >
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-green-100 text-green-700">
+                            <Check size={13} />
+                        </span>
+
+                        {item}
+                    </span>
+                ))}
+            </span>
+        </label>
+    );
+}
+
+export function PackageCard({ pkg, selected, onSelect }) {
+    const maxGuests =
+        Number(pkg.maxAdults) + Number(pkg.maxChildren ?? 0);
+
+    return (
+        <StayCard
+            title={pkg.name}
+            capacity={`Up to ${maxGuests} guests`}
+            price={Number(pkg.pricePerNight).toLocaleString()}
+            inclusions={pkg.inclusions ?? []}
+            selected={selected}
+            onSelect={() => onSelect(pkg.id)}
+            groupName="stay-package"
+        />
+    );
+}
+
+export function PackagePreviewCard({
+    title,
+    capacity,
+    inclusions,
+    selected,
+    onSelect,
+}) {
+    return (
+        <StayCard
+            title={title}
+            capacity={capacity}
+            price="[price]"
+            inclusions={inclusions}
+            selected={selected}
+            onSelect={onSelect}
+            groupName="preview-stay-package"
+        />
     );
 }
