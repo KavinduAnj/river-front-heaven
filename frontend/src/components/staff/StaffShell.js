@@ -84,10 +84,10 @@ export default function StaffShell({ children }) {
 
     const sidebarContent = (
         <>
-            <div className="flex items-start justify-between px-3 pb-6 pt-3">
+            <div className="flex items-start justify-between px-3 pb-5 pt-2">
                 <div>
                     <Logo className="size-11 rounded-full border border-white/70" />
-                    <div className="mt-4 text-xl font-bold">River Front Heaven</div>
+                    <div className="mt-3.5 text-xl font-bold">River Front Heaven</div>
                     <div className="text-sm text-white/70">Hotel &amp; safari resort · Sri Lanka</div>
                 </div>
                 <button
@@ -101,18 +101,18 @@ export default function StaffShell({ children }) {
             </div>
 
             <div className="px-3 pb-2 text-xs font-semibold tracking-wider text-white/70">STAFF WORKSPACE</div>
-            <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+            <nav className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1">
                 {menu.map(({ href, label, icon: Icon }) => (
                     <Link
                         key={href}
                         href={href}
                         onClick={() => setSidebarOpen(false)}
-                        className={`flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] ${
+                        className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] leading-snug ${
                             isActive(href) ? "bg-brand-soft font-semibold text-brand-dark" : "text-white/90 hover:bg-white/10"
                         }`}
                     >
                         <Icon size={20} className="shrink-0" />
-                        <span className="truncate">{label}</span>
+                        <span className="min-w-0 leading-snug">{label}</span>
                     </Link>
                 ))}
             </nav>

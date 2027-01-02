@@ -29,6 +29,58 @@ export function formatDateTime(value) {
   });
 }
 
+export function formatHistoryTime(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  const isToday = d.toDateString() === new Date().toDateString();
+  if (isToday) {
+    return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+  return d.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function formatStayDateRange(checkInDate, checkOutDate) {
+  if (!checkInDate && !checkOutDate) return "";
+  const parseDate = (v) => {
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const start = checkInDate ? parseDate(checkInDate) : null;
+  const end = checkOutDate ? parseDate(checkOutDate) : null;
+  if (!start && !end) return "";
+  const fmtFull = (d) =>
+    d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  if (start && !end) return fmtFull(start);
+  if (!start && end) return fmtFull(end);
+
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const sameMonth = sameYear && start.getMonth() === end.getMonth();
+  if (sameMonth) {
+    const startDay = start.toLocaleDateString("en-GB", { day: "2-digit" });
+    return `${startDay}–${fmtFull(end)}`;
+  }
+  if (sameYear) {
+    const startPart = start.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+    return `${startPart} – ${fmtFull(end)}`;
+  }
+  return `${fmtFull(start)} – ${fmtFull(end)}`;
+}
+
+export function formatGuestCount(adults, children) {
+  const hasAdults = typeof adults === "number" && Number.isFinite(adults);
+  const hasChildren = typeof children === "number" && Number.isFinite(children);
+  if (!hasAdults && !hasChildren) return "";
+  const total = (hasAdults ? adults : 0) + (hasChildren ? children : 0);
+  if (total <= 0) return "";
+  return `${total} ${total === 1 ? "guest" : "guests"}`;
+}
+
 export function makeIdempotencyKey(prefix = "rfh") {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID()}`;

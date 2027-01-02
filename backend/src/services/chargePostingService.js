@@ -1208,6 +1208,8 @@ async function listActiveStaysWithBalances(db = prisma) {
       cabana: r.cabana?.name,
       checkInDate: r.checkInDate,
       checkOutDate: r.checkOutDate,
+      adults: r.adults,
+      children: r.children,
       nights: bill.reservation.nights,
       grandTotal: bill.financials.grandTotal,
       totalPaid: bill.financials.totalPaid,

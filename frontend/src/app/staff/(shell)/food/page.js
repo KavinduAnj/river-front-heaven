@@ -1,15 +1,15 @@
 "use client";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { UtensilsCrossed, Wine, RefreshCw } from "lucide-react";
+import { BedDouble, RefreshCw } from "lucide-react";
 import { api, getToken } from "@/lib/api";
 import { useStaff } from "@/lib/staff-context";
 import { Alert } from "@/components/staff/ui/Alert";
 import { Card } from "@/components/staff/ui/Card";
 import { OrderQueueTab } from "@/components/staff/food/OrderQueueTab";
+import { MenuPanel } from "@/components/staff/food/MenuPanel";
 import { BarEntryTab } from "@/components/staff/food/BarEntryTab";
 import {
-  ACTIVE_ORDER_STATUSES,
   DEMO_BAR_ITEMS,
   DEMO_BAR_ORDERS,
   DEMO_CATEGORIES,
@@ -20,7 +20,7 @@ import {
 
 export default function FoodAndBeveragePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-muted">Loading food &amp; beverage...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-muted">Loading food, beverage and bar...</div>}>
       <FoodAndBeverageContent />
     </Suspense>
   );
@@ -31,7 +31,9 @@ function FoodAndBeverageContent() {
   const isAdmin = user?.role === "ADMIN";
   const searchParams = useSearchParams();
 
-  const initialTab = searchParams.get("tab") === "bar" ? "bar" : "orders";
+  const tabParam = searchParams.get("tab");
+  const initialTab =
+    tabParam === "bar" || tabParam === "menu" ? tabParam : "orders";
   const [tab, setTab] = useState(initialTab);
 
   const [stays, setStays] = useState([]);
@@ -242,31 +244,32 @@ function FoodAndBeverageContent() {
     }
   }
 
-  const activeQueueCount = orders.filter((o) => ACTIVE_ORDER_STATUSES.includes(o.status)).length;
-
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="flex items-center gap-3 text-3xl font-extrabold text-ink">
-            <UtensilsCrossed className="size-8 text-brand" />
-            Food and beverage
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink">
+            Food, beverage and bar
           </h1>
           <p className="mt-1 text-sm text-muted">
             Manage the kitchen order queue and record bar charges directly to active stays.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-brand-soft/60 px-4 py-2 text-xs font-semibold text-ink">
+            <BedDouble size={15} className="text-brand" />
+            One private cabana
+          </span>
           {!isDemoMode && (
             <button
               type="button"
               onClick={() => loadData({ isRefresh: true })}
               disabled={refreshing || loading}
-              className="flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
+              className="flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-xs font-semibold text-ink transition hover:bg-surface disabled:opacity-50"
             >
-              <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+              <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
               Refresh
             </button>
           )}
@@ -274,46 +277,36 @@ function FoodAndBeverageContent() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
-        <button
-          type="button"
-          onClick={() => setTab("orders")}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-            tab === "orders"
-              ? "bg-brand text-white shadow-xs"
-              : "border border-line bg-white text-muted hover:text-ink"
-          }`}
+      <div className="border-b border-line">
+        <div
+          className="grid w-full grid-cols-3 sm:max-w-[360px]"
+          role="tablist"
+          aria-label="Food, beverage and bar sections"
         >
-          <UtensilsCrossed size={16} />
-          <span>Order queue</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              tab === "orders" ? "bg-white/20 text-white" : "bg-surface text-ink"
-            }`}
-          >
-            {activeQueueCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab("bar")}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
-            tab === "bar"
-              ? "bg-brand text-white shadow-xs"
-              : "border border-line bg-white text-muted hover:text-ink"
-          }`}
-        >
-          <Wine size={16} />
-          <span>Bar entry</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              tab === "bar" ? "bg-white/20 text-white" : "bg-surface text-ink"
-            }`}
-          >
-            {barOrders.length}
-          </span>
-        </button>
+          {[
+            { key: "orders", label: "Orders" },
+            { key: "menu", label: "Menu" },
+            { key: "bar", label: "Bar" },
+          ].map(({ key, label }) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(key)}
+                className={`-mb-px border-b-2 px-4 py-3 text-center text-sm transition ${
+                  active
+                    ? "border-brand font-bold text-brand-dark"
+                    : "border-transparent font-normal text-muted hover:text-ink"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Alerts */}
@@ -343,6 +336,8 @@ function FoodAndBeverageContent() {
           onUpdateStatus={handleUpdateOrderStatus}
           onPlaceOrder={handlePlaceOrder}
         />
+      ) : tab === "menu" ? (
+        <MenuPanel categories={categories} menuItems={menuItems} />
       ) : (
         <BarEntryTab
           isAdmin={isAdmin}
