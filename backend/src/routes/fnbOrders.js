@@ -105,7 +105,7 @@ router.post(
     // Notify connected staff when a genuinely new order is created.
     if (!result.deduplicated && result.order) {
       try {
-        getIO().emit("fnb:order-created", {
+        getIO().to("staff").emit("fnb:order-created", {
           order: {
             id: result.order.id,
             reservationId: result.order.reservationId,
@@ -187,7 +187,7 @@ router.patch(
 
       // Notify connected staff when an order status changes.
     try {
-      getIO().emit("fnb:order-status-changed", {
+      getIO().to("staff").emit("fnb:order-status-changed", {
         order: {
           id: updatedOrder.id,
           reservationId: updatedOrder.reservationId,
